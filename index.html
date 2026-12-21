@@ -801,7 +801,8 @@
       .main-container { max-width: 1680px; }
       .top-bar-section label, .seat-label { font-size: 19px; }
       .top-bar-section select, .teacher-action-bar select { font-size: 18px; padding: 10px 16px; }
-      button, .btn { font-size: 18px; }
+      button, .btn, select, input { font-size: 19px !important; }
+      .top-bar-section, .nav-tabs, .tab-btn { font-size: 19px; }
       .student-name-bold { font-size: 19px; }
       .score-badge { font-size: 17px; }
       .schedule-table, .stats-table, .report-table, .layout-grid-table, .rule-table { font-size: 17px; }
@@ -2055,7 +2056,7 @@
             }
           }
           renderGrid(res.students);
-        }).loadClassData(currentClass, weekNum);
+        }).getClassData(currentClass, weekNum);
       }
     }
 
