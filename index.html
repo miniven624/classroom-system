@@ -1,0 +1,4086 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <script>
+    // ===== GitHub 版 google.script.run 相容層（v8.6.0）=====
+    // 把原本 Apps Script 的 google.script.run 鏈式呼叫轉成 fetch POST 到後端 doPost API。
+    var GAS_EXEC_URL = "https://script.google.com/a/macros/apps.ntpc.edu.tw/s/AKfycbzDFCz2xKjC9ZznceFQoAsHtD9MMMF377IXE8kb-i0bJ3MItwjgMl-tdTDgAH5H6JUG/exec";
+    window.google = window.google || {};
+    google.script = google.script || {};
+    google.script.run = (function () {
+      function makeRunner(success, failure) {
+        return new Proxy({}, {
+          get: function (target, prop) {
+            if (prop === 'withSuccessHandler') return function (fn) { return makeRunner(fn, failure); };
+            if (prop === 'withFailureHandler') return function (fn) { return makeRunner(success, fn); };
+            if (prop === 'withUserObject') return function () { return makeRunner(success, failure); };
+            return function () {
+              var args = Array.prototype.slice.call(arguments);
+              var token = '';
+              try { token = sessionStorage.getItem('teacherToken') || ''; } catch (e) {}
+              fetch(GAS_EXEC_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ fn: String(prop), args: args, teacherToken: token }),
+                redirect: 'follow'
+              }).then(function (r) { return r.text(); }).then(function (txt) {
+                var data;
+                try { data = JSON.parse(txt); } catch (e) { throw new Error('後端回應不是 JSON，請確認部署存取權為「所有人」'); }
+                if (!data.ok) throw new Error(data.error || '後端執行失敗');
+                if (String(prop) === 'verifyTeacherPassword' && data.result && typeof data.result === 'object') {
+                  if (data.result.token) { try { sessionStorage.setItem('teacherToken', data.result.token); } catch (e) {} }
+                  if (success) success(!!data.result.valid);
+                  return;
+                }
+                if (success) success(data.result);
+              }).catch(function (err) {
+                if (failure) failure(err);
+                else { console.error(err); if (typeof showToast === 'function') showToast('⚠️ ' + err.message); }
+              });
+            };
+          }
+        });
+      }
+      return makeRunner(null, null);
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #eef2f5;
+      min-height: 100vh;
+      
+      background-image: linear-gradient(rgba(238, 242, 245, 0.12), rgba(238, 242, 245, 0.12)), 
+                        url("https://lh3.googleusercontent.com/d/10Isij42kstPKwsN1lYsbnqbJjm14Qwc-");
+      background-size: 100% auto;
+      background-position: top center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    .title-spacer {
+      height: clamp(85px, 9.5vw, 125px);
+      width: 100%;
+    }
+
+    .main-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 12px 16px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .unified-top-bar {
+      display: flex;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      padding: 10px 16px;
+      border-radius: 14px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+      border: 1.5px solid #cbd5e1;
+    }
+
+    .top-bar-section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .top-bar-section label { font-size: 14px; font-weight: 900; color: #1e293b; white-space: nowrap; }
+    .top-bar-section select, .top-bar-section button {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 13px;
+      font-weight: 900;
+      transition: all 0.2s;
+    }
+
+    .btn-checkin-default { background: #94a3b8 !important; color: white !important; border: none !important; cursor: pointer; font-weight: 900 !important; }
+    .btn-checkin-done { background: #10b981 !important; color: white !important; border: none !important; cursor: default; font-weight: 900 !important; }
+
+    .btn-book-default { background: #94a3b8 !important; color: white !important; border: none !important; cursor: pointer; font-weight: 900 !important; }
+    .btn-book-done { background: #2563eb !important; color: white !important; border: none !important; cursor: default; font-weight: 900 !important; }
+
+    .btn-quiz-default { background: #94a3b8 !important; color: white !important; border: none !important; cursor: pointer; font-weight: 900 !important; }
+    .btn-quiz-done { background: #f43f5e !important; color: white !important; border: none !important; cursor: pointer; font-weight: 900 !important; }
+    .btn-quiz-locked { background: #cbd5e1 !important; color: #64748b !important; border: 1.5px dashed #94a3b8 !important; cursor: not-allowed !important; font-weight: bold !important; opacity: 0.75; }
+    
+    .btn-upload { background: #0984e3; color: white; border: none !important; cursor: pointer; }
+    .btn-quiz { background: #f43f5e; color: white; border: none !important; cursor: pointer; font-weight: 900 !important; box-shadow: 0 2px 8px rgba(244, 63, 94, 0.3); }
+    .btn-seat { background: #00cec9; color: white; border: none !important; cursor: pointer; }
+    .btn-record { background: #10b981; color: white; border: none !important; cursor: pointer; }
+    .btn-reset-week { background: #ff7675; color: white; border: none !important; cursor: pointer; }
+    .btn-edit-layout { background: #a29bfe; color: white; border: none !important; cursor: pointer; }
+    .btn-help { background: #fd9644; color: white; border: none !important; cursor: pointer; }
+    .btn-stats { background: #2ecc71; color: white; border: none !important; cursor: pointer; }
+    .btn-game { background: #eb4d4b; color: white; border: none !important; cursor: pointer; }
+    .btn-schedule { background: #6c5ce7; color: white; border: none !important; cursor: pointer; }
+    
+    .btn-tab-switch { background: #2d3436; color: white; cursor: pointer; font-weight: 900 !important; border: none !important; }
+    .btn-tab-switch.admin-mode { background: #e17055; color: white; }
+
+    .teacher-action-bar {
+      display: flex;
+      gap: 10px;
+      background: #2d3748;
+      padding: 10px 16px;
+      border-radius: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      margin-bottom: 8px;
+    }
+    .teacher-action-bar label { color: white; font-weight: bold; font-size: 13px; }
+    .teacher-action-bar select { padding: 6px 12px; border-radius: 6px; border: none; font-weight: bold; font-size: 13px; }
+
+    .version-badge {
+      font-size: 11px;
+      background: #e2e8f0;
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: #475569;
+      font-weight: bold;
+    }
+
+    .tab-content { display: none; flex-direction: column; gap: 10px; }
+    .tab-content.active { display: flex !important; }
+
+    .admin-panel-card {
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .admin-subtab-header {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      border-bottom: 2px solid #cbd5e1;
+      padding-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .admin-subtab-btn {
+      padding: 8px 16px;
+      border: 1.5px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 900;
+      font-size: 13px;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+    }
+    .admin-subtab-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
+
+    .admin-subtab-content { display: none; flex-direction: column; }
+    .admin-subtab-content.active { display: flex !important; }
+
+    .four-inline-subtab-header {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      border-bottom: 2px solid #cbd5e1;
+      padding-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .four-inline-btn {
+      padding: 9px 16px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-weight: 900;
+      font-size: 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .four-inline-btn.active {
+      background: #2563eb;
+      color: white;
+      border-color: #2563eb;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+    }
+
+    .four-inline-content { display: none; flex-direction: column; background: #ffffff; border-radius: 12px; padding: 16px; border: 1.5px solid #e2e8f0; }
+    .four-inline-content.active { display: flex !important; }
+
+    .classroom-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr) !important;
+      gap: 10px;
+      width: 100%;
+      box-sizing: border-box;
+      margin-top: 8px;
+    }
+
+    /* ⭐ 座位卡片樣式 */
+    .seat-card {
+      background: rgba(255, 255, 255, 0.98);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      cursor: grab;
+      user-select: none;
+      transition: all 0.15s;
+    }
+    .seat-card:active { cursor: grabbing; transform: scale(0.98); }
+    .seat-card.selected-swap { border: 2.5px solid #8b5cf6 !important; background: #f5f3ff !important; box-shadow: 0 0 10px #8b5cf6; }
+    .seat-card.dragging { opacity: 0.4; border: 2px dashed #2563eb; }
+    .seat-card.drag-over { border: 2px solid #10b981; background: #ecfdf5; }
+
+    .seat-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 6px;
+    }
+
+    .seat-card-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding-top: 6px;
+      border-top: 1px dashed #cbd5e1;
+    }
+
+    .status-indicators { display: flex; gap: 3px; align-items: center; flex-shrink: 0; }
+    .dot-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 20px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #94a3b8;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+    }
+    .dot-badge.active-attend { background: #10b981; color: white; border-color: #059669; }
+    .dot-badge.active-typing { background: #3b82f6; color: white; border-color: #2563eb; }
+    .dot-badge.active-quiz   { background: #f43f5e; color: white; border-color: #e11d48; box-shadow: 0 0 8px #f43f5e; }
+    .dot-badge.active-work   { background: #f97316; color: white; border-color: #ea580c; }
+    .dot-badge.active-group  { background: #8b5cf6; color: white; border-color: #7c3aed; }
+
+    .seat-label { font-size: 13px; font-weight: 900; color: #475569; white-space: nowrap; }
+    .student-name-bold { font-size: 15px; font-weight: 900; color: #0f172a; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user-code-sub { font-size: 11px; color: #64748b; background: #e2e8f0; padding: 2px 5px; border-radius: 4px; font-weight: 800; margin-left: 4px; }
+
+    /* ⭐ 懸浮備註氣泡 (預設隱藏，Hover 展開不遮蔽) */
+    .note-tooltip-wrapper {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .note-icon-btn {
+      background: #ff9f43;
+      color: white;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .note-popup-content {
+      display: none;
+      position: absolute;
+      bottom: 125%;
+      right: 0;
+      background: #1e293b;
+      color: white;
+      font-size: 12px;
+      font-weight: normal;
+      padding: 6px 12px;
+      border-radius: 8px;
+      white-space: nowrap;
+      z-index: 1000;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+    }
+    .note-popup-content::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      right: 12px;
+      border-width: 5px;
+      border-style: solid;
+      border-color: #1e293b transparent transparent transparent;
+    }
+    .note-tooltip-wrapper:hover .note-popup-content {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .score-badge { background: #3b82f6; color: white; border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 900; }
+    .score-badge.minus { background: #ef4444; }
+
+    .modal-overlay { 
+      display: none !important; 
+      position: fixed; 
+      top: 0; 
+      left: 0; 
+      width: 100vw; 
+      height: 100vh; 
+      background: rgba(0,0,0,0.5); 
+      z-index: 200000; 
+      justify-content: center; 
+      align-items: center; 
+    }
+    .modal-overlay.show { display: flex !important; }
+
+    .modal-content { background: white; padding: 20px; border-radius: 14px; max-width: 680px; width: 92%; max-height: 85vh; overflow-y: auto; box-shadow: 0 5px 20px rgba(0,0,0,0.2); }
+    .btn-close-modal { background: #2c3e50; color: white; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; float: right; font-weight: bold; }
+
+    .schedule-table, .stats-table, .report-table, .layout-grid-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    .schedule-table th, .schedule-table td, .stats-table th, .stats-table td, .report-table th, .report-table td, .layout-grid-table td { border: 1px solid #bdc3c7; padding: 7px; text-align: center; }
+    .schedule-table th, .stats-table th, .report-table th { background: #2c3e50; color: white; }
+
+    /* ⭐ 打字大冒險正常/狂熱/無敵特效 */
+    .typing-card-inline {
+      background: white; border-radius: 16px; padding: 18px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.08); border: 3px solid #818cf8; display: flex; flex-direction: column; gap: 12px; transition: all 0.3s;
+    }
+    .typing-card-inline.state-fever {
+      border-color: #f97316 !important;
+      box-shadow: 0 0 25px rgba(249, 115, 22, 0.45) !important;
+      background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%) !important;
+    }
+    .typing-card-inline.state-invincible {
+      border-color: #e11d48 !important;
+      box-shadow: 0 0 35px rgba(225, 29, 72, 0.6) !important;
+      background: linear-gradient(180deg, #ffe4e6 0%, #ffffff 100%) !important;
+      animation: pulseGlow 1.2s infinite alternate;
+    }
+
+    @keyframes pulseGlow {
+      0% { box-shadow: 0 0 20px #e11d48; }
+      100% { box-shadow: 0 0 40px #fbbf24; }
+    }
+
+    .typing-banner { background: #e0e7ff; color: #3730a3; font-size: 1.2rem; font-weight: 900; padding: 10px 14px; border-radius: 10px; }
+    
+    .typing-stats-row {
+      background: #f8fafc; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: bold; color: #334155; border: 1.5px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+    .stats-badge { background: #ffffff; padding: 6px 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; }
+
+    .typing-display {
+      background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border: 3px dashed #6366f1; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 130px;
+    }
+    .target-word { font-size: 3.2rem; font-weight: 900; color: #1e1b4b; margin-bottom: 8px; letter-spacing: 2px; }
+    .target-zhuyin { font-size: 2rem; font-weight: bold; color: #4338ca; background: #ffffff; padding: 8px 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15); border: 1.5px solid #a5b4fc; }
+    
+    .type-input { font-size: 1.8rem; text-align: center; padding: 12px 18px; border: 3px solid #6366f1; border-radius: 12px; width: 85%; outline: none; transition: all 0.2s; box-shadow: 0 0 12px rgba(99, 102, 241, 0.2); }
+    .type-input.input-wrong {
+      border-color: #ef4444 !important;
+      background: #fef2f2 !important;
+      animation: shake 0.3s;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .upload-box { border: 2px dashed #3498db; border-radius: 10px; padding: 22px; text-align: center; background: #f8fafc; cursor: pointer; margin-top: 10px; }
+    .toast-msg { position: fixed; top: 14px; right: 14px; background: #2c3e50; color: white; padding: 12px 24px; border-radius: 10px; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.3); z-index: 1000000; display: none; }
+
+    .env-card-section {
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+    }
+    .env-card-warm-yellow { background: #fef3c7; border: 2px solid #fde047; }
+
+    .rule-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+    .rule-table th, .rule-table td { border: 1px solid #cbd5e1; padding: 8px; text-align: center; background: white; }
+    .rule-table th { background: #0284c7; color: white; font-weight: bold; }
+
+    .quiz-rank-board-kahoot {
+      background: #fff1f2;
+      border: 2px solid #f43f5e;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .kahoot-pill-container {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .kahoot-card-pill {
+      background: #ffffff;
+      border: 2px solid #0d9488;
+      border-radius: 10px;
+      padding: 6px 14px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 105px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .kahoot-card-pill.rank-1 { border-color: #f43f5e; background: #fff1f2; }
+    .kahoot-card-pill.rank-2 { border-color: #ea580c; background: #fff7ed; }
+    .kahoot-card-pill.rank-3 { border-color: #d97706; background: #fefce8; }
+
+    .pill-rank-title { font-size: 15px; font-weight: 900; color: #0d9488; }
+    .rank-1 .pill-rank-title { color: #e11d48; font-size: 17px; }
+    .rank-2 .pill-rank-title { color: #ea580c; font-size: 16px; }
+    .rank-3 .pill-rank-title { color: #d97706; font-size: 16px; }
+    .pill-student-name { font-size: 13px; font-weight: 800; color: #1e293b; margin-top: 2px; }
+
+    /* ⭐ 學生簽到後高亮資訊看板（包含本週與學期目前總分加大） */
+    .student-checked-board {
+      background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+      border: 2px solid #10b981;
+      border-radius: 12px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 4px 15px rgba(16, 185, 129, 0.15);
+    }
+
+    /* ⭐ 主分頁切換（學生端 / 教師端） */
+    .main-tab-bar {
+      display: flex;
+      background: rgba(255,255,255,0.97);
+      border-radius: 14px;
+      border: 1.5px solid #cbd5e1;
+      overflow: hidden;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    }
+    .main-tab-btn {
+      flex: 1;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: 900;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all 0.2s;
+    }
+    .main-tab-btn.active-student {
+      color: #059669;
+      border-bottom: 3px solid #10b981;
+      background: #f0fdf4;
+    }
+    .main-tab-btn.active-teacher {
+      color: #1d4ed8;
+      border-bottom: 3px solid #2563eb;
+      background: #eff6ff;
+    }
+
+    /* ⭐ 學生子分頁（方案A：上方標籤列） */
+    .student-subtab-bar {
+      display: flex;
+      gap: 8px;
+      background: rgba(255,255,255,0.96);
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      padding: 8px 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      flex-wrap: wrap;
+    }
+    .student-subtab-btn {
+      padding: 9px 20px;
+      border: 1.5px solid #cbd5e1;
+      background: #f1f5f9;
+      color: #475569;
+      font-weight: 900;
+      font-size: 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .student-subtab-btn.active {
+      background: #10b981;
+      color: white;
+      border-color: #059669;
+      box-shadow: 0 2px 8px rgba(16,185,129,0.3);
+    }
+    .student-subtab-content { display: none; flex-direction: column; gap: 10px; }
+    .student-subtab-content.active { display: flex !important; }
+
+    /* ⭐ 獎勵商城專屬美觀樣式 */
+    .shop-student-header {
+      background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+      border: 2px solid #ea580c;
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 4px 15px rgba(234, 88, 12, 0.12);
+    }
+    .coin-balance-pill {
+      background: #ffffff;
+      border: 2.5px solid #f59e0b;
+      padding: 6px 16px;
+      border-radius: 30px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 900;
+      color: #b45309;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.25);
+    }
+    .btn-shop-history {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+    }
+    .btn-shop-refresh {
+      background: #475569;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 900;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .shop-product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 10px;
+    }
+    .shop-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      transition: all 0.2s;
+      position: relative;
+    }
+    .shop-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+      border-color: #f97316;
+    }
+    .shop-card-img-wrap {
+      width: 100%;
+      height: 180px;
+      background: #f8fafc;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .shop-card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s;
+    }
+    .shop-card:hover .shop-card-img {
+      transform: scale(1.06);
+    }
+    .shop-discount-ribbon {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 20px;
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
+      z-index: 10;
+    }
+    .shop-card-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .shop-card-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.35;
+      min-height: 40px;
+    }
+    .shop-card-desc {
+      font-size: 12px;
+      color: #64748b;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .shop-price-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 10px;
+    }
+    .shop-price-effective {
+      font-size: 20px;
+      font-weight: 900;
+      color: #ea580c;
+    }
+    .shop-price-original {
+      font-size: 12px;
+      color: #94a3b8;
+      text-decoration: line-through;
+      margin-left: 4px;
+    }
+    .shop-stock-badge {
+      font-size: 12px;
+      font-weight: 800;
+      color: #059669;
+      background: #ecfdf5;
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .shop-stock-badge.low {
+      color: #ea580c;
+      background: #fff7ed;
+    }
+    .shop-stock-badge.out {
+      color: #94a3b8;
+      background: #f1f5f9;
+    }
+    .btn-redeem {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: white;
+      font-size: 14px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.3);
+      transition: all 0.2s;
+    }
+    .btn-redeem:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.4);
+    }
+    .btn-redeem.disabled {
+      background: #cbd5e1 !important;
+      color: #64748b !important;
+      cursor: not-allowed !important;
+      box-shadow: none !important;
+      transform: none !important;
+    }
+
+    /* ⭐ 列印專屬排版 (Print Layout) */
+    @media print {
+      body * { visibility: hidden !important; }
+      #printableArea, #printableArea * { visibility: visible !important; }
+      #printableArea {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+        padding: 10px !important;
+        background: white !important;
+      }
+      .no-print { display: none !important; }
+      .page-break { page-break-after: always; }
+    }
+
+    /* 🏷️ 禮品標籤貼紙列印網格 */
+    .sticker-print-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      box-sizing: border-box;
+    }
+    .sticker-card {
+      border: 2px dashed #0284c7;
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: white;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-inside: avoid;
+    }
+    .sticker-header {
+      border-bottom: 1.5px solid #0284c7;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .sticker-school-tag {
+      font-size: 12px;
+      font-weight: 900;
+      color: #0284c7;
+    }
+    .sticker-student-info {
+      font-size: 16px;
+      font-weight: 900;
+      color: #0f172a;
+      margin: 4px 0;
+    }
+    .sticker-product-info {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ea580c;
+      background: #fff7ed;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin: 4px 0;
+    }
+    .sticker-footer {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="toast" class="toast-msg"></div>
+
+  <div class="title-spacer"></div>
+
+  <div class="main-container">
+    <!-- 🔒 鎖定教師端密碼 Modal -->
+    <div id="passwordModal" class="modal-overlay">
+      <div class="modal-content" style="max-width: 360px; text-align: center;">
+        <h3>🔒 請輸入教師權限密碼</h3>
+        <p style="font-size: 12px; color: #666; margin-bottom: 12px;">進入教師管理後台需要驗證身分。</p>
+        <input type="password" id="teacherPwdInput" placeholder="請輸入密碼" style="width: 80%; padding: 8px; font-size: 16px; border: 1px solid #ccc; border-radius: 5px; text-align: center; margin-bottom: 15px;">
+        <div>
+          <button style="background: #27ae60; color: white; border: none; padding: 6px 18px; border-radius: 4px; font-weight: bold; cursor: pointer;" onclick="checkTeacherPassword()">解鎖進入</button>
+          <button style="background: #95a5a6; color: white; border: none; padding: 6px 14px; border-radius: 4px; font-weight: bold; cursor: pointer; margin-left: 8px;" onclick="closePasswordModal()">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🎁 學生確認兌換禮品 Modal -->
+    <div id="modalConfirmRedeem" class="modal-overlay">
+      <div class="modal-content" style="max-width: 440px; text-align: center; border: 2.5px solid #ea580c; border-radius: 16px;">
+        <div style="font-size: 48px; margin-bottom: 6px;">🎁</div>
+        <h3 style="margin: 0; color: #c2410c;">確認兌換商品？</h3>
+        <p style="font-size: 13px; color: #64748b; margin: 6px 0 14px 0;">請核對您的兌換資訊與剩餘金幣：</p>
+        
+        <div style="background: #fff7ed; border: 1.5px solid #fed7aa; border-radius: 10px; padding: 14px; text-align: left; font-size: 14px; line-height: 1.8;">
+          <div>👤 兌換學生：<b id="confirmRedeemStudentText" style="color:#0f172a;">--</b></div>
+          <div>🛍️ 獎品名稱：<b id="confirmRedeemProductName" style="color:#c2410c;">--</b></div>
+          <div>🪙 扣除金幣：<b id="confirmRedeemPriceText" style="color:#ea580c; font-size:16px;">0</b> 枚</div>
+          <div>💰 兌換後剩餘金幣：<b id="confirmRedeemRemainingText" style="color:#059669; font-size:16px;">0</b> 枚</div>
+        </div>
+
+        <div style="font-size: 12px; color: #b45309; background: #fefce8; padding: 8px; border-radius: 6px; margin: 12px 0; font-weight: bold;">
+          💡 貼心提醒：兌換不影響學期總分！老師將於下次上課前將禮物備好貼上標籤，直接放在您的座位上！
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 14px;">
+          <button id="btnExecuteRedeem" style="background: #ea580c; color: white; border: none; padding: 10px 24px; border-radius: 8px; font-weight: 900; font-size: 14px; cursor: pointer;" onclick="executeRedeemConfirmed()">✅ 確認兌換</button>
+          <button style="background: #94a3b8; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer;" onclick="closeModalById('modalConfirmRedeem')">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 📜 學生我的兌換紀錄 Modal -->
+    <div id="modalStudentShopHistory" class="modal-overlay">
+      <div class="modal-content" style="max-width: 580px;">
+        <button class="btn-close-modal" onclick="closeModalById('modalStudentShopHistory')">✕ 關閉</button>
+        <h3 style="margin-top: 0; color: #2563eb;">📜 我的禮物兌換歷史明細</h3>
+        <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">查看您過去兌換的各項禮品與老師的發放進度：</p>
+        
+        <div style="max-height: 340px; overflow-y: auto;">
+          <table class="report-table" style="width:100%; font-size:13px;">
+            <thead>
+              <tr style="background:#2563eb; color:white;">
+                <th>兌換時間</th>
+                <th>禮品名稱</th>
+                <th>扣除金幣</th>
+                <th>發放進度</th>
+              </tr>
+            </thead>
+            <tbody id="studentShopHistoryTbody">
+              <tr><td colspan="4" style="text-align:center; padding:16px; color:#94a3b8;">載入中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ➕ 教師端：新增/編輯商品 Modal (支援直接貼上圖片 Ctrl+V) -->
+    <div id="modalAddEditProduct" class="modal-overlay">
+      <div class="modal-content" style="max-width: 560px;">
+        <button class="btn-close-modal" onclick="closeModalById('modalAddEditProduct')">✕ 關閉</button>
+        <h3 style="margin-top: 0; color: #ea580c;" id="productModalTitle">➕ 上架新商品</h3>
+        
+        <input type="hidden" id="prodEditId">
+        
+        <!-- ⚡ 快速貼上模式：支援淘寶/拼多多截圖文字整段貼上解析 -->
+        <div style="background: #eff6ff; border: 1.5px dashed #3b82f6; border-radius: 8px; padding: 10px; margin-top: 10px;">
+          <label style="font-weight: 900; color: #1e40af; font-size: 13px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <span>⚡ 快速文字智慧填入（貼上文字整段，系統自動拆解欄位）：</span>
+            <span style="font-size: 11px; font-weight: normal; color: #2563eb;">零 Token 即時拆解</span>
+          </label>
+          <textarea id="prodQuickPasteText" placeholder="在此貼上整段資訊，例如：商品名稱：3D列印萌趣刺蝟造型筆筒 商品簡介：創意多孔收納... 原價：10 點 促銷特價與標籤：無折扣 庫存：10" style="width: 100%; height: 50px; padding: 6px; border: 1px solid #93c5fd; border-radius: 6px; box-sizing: border-box; font-size: 12px; font-family: inherit;" oninput="handleQuickProductPaste(this.value)"></textarea>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px; font-size: 13px;">
+          <div>
+            <label style="font-weight: 900; color: #1e293b;">商品名稱：<span style="color:red;">*</span></label>
+            <input type="text" id="prodNameInput" placeholder="例如: 角落生物限定自動鉛筆 (0.5mm)" style="width: 100%; padding: 8px; border-radius: 6px; border: 1.5px solid #cbd5e1; margin-top: 4px; box-sizing: border-box; font-weight: bold;">
+          </div>
+
+          <div>
+            <label style="font-weight: 900; color: #1e293b;">簡短介紹：</label>
+            <textarea id="prodDescInput" placeholder="簡單一句話介紹特色或規格..." style="width: 100%; padding: 8px; border-radius: 6px; border: 1.5px solid #cbd5e1; margin-top: 4px; box-sizing: border-box; min-height: 50px; resize: vertical;"></textarea>
+          </div>
+
+          <!-- 圖片來源：支援網址 或 直接 Ctrl+V 貼上截圖 -->
+          <div style="background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 10px; padding: 12px;">
+            <label style="font-weight: 900; color: #1e293b; display: block; margin-bottom: 6px;">
+              📸 商品圖片 (支援淘寶/拼多多直接截圖或複製貼上)：
+            </label>
+            <input type="text" id="prodImgUrlInput" placeholder="貼上圖片公開網址 或 點下方框框直接按 Ctrl+V 貼上剪貼簿圖片" style="width: 100%; padding: 8px; border-radius: 6px; border: 1.5px solid #cbd5e1; box-sizing: border-box;" oninput="updateProdPreviewImg(this.value)">
+            
+            <div id="pasteImageZone" tabindex="0" style="border: 2px dashed #f97316; border-radius: 8px; padding: 12px; text-align: center; margin-top: 8px; background: white; cursor: pointer;" title="在淘寶圖片點右鍵複製圖片，在此按 Ctrl+V 即可貼上！">
+              <span id="pasteHintText" style="color: #ea580c; font-weight: bold; font-size: 12px;">📋 點此處直接按 Ctrl + V 貼上剪貼簿圖片</span>
+              <img id="prodPreviewImgEl" style="max-height: 120px; max-width: 100%; margin: 6px auto 0 auto; display: none; border-radius: 6px; border: 1px solid #cbd5e1;">
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 120px;">
+              <label style="font-weight: 900; color: #1e293b;">原價點數：<span style="color:red;">*</span></label>
+              <input type="number" id="prodOrigPriceInput" value="25" min="1" style="width: 100%; padding: 8px; border-radius: 6px; border: 1.5px solid #cbd5e1; margin-top: 4px; box-sizing: border-box; font-weight: bold; text-align: center;">
+            </div>
+
+            <div style="flex: 1; min-width: 120px;">
+              <label style="font-weight: 900; color: #1e293b;">庫存數量：<span style="color:red;">*</span></label>
+              <input type="number" id="prodStockInput" value="10" min="0" style="width: 100%; padding: 8px; border-radius: 6px; border: 1.5px solid #cbd5e1; margin-top: 4px; box-sizing: border-box; font-weight: bold; text-align: center;">
+            </div>
+          </div>
+
+          <!-- 促銷折扣設定區 -->
+          <div style="background: #fff7ed; border: 1.5px solid #fed7aa; border-radius: 10px; padding: 12px;">
+            <label style="font-weight: 900; color: #9a3412; display: flex; align-items: center; gap: 6px; cursor: pointer;">
+              <input type="checkbox" id="prodIsDiscountCb" style="transform: scale(1.2);" onchange="toggleDiscountInputs(this.checked)">
+              🔥 啟用限時打折促銷活動
+            </label>
+
+            <div id="discountFieldsRow" style="display: none; margin-top: 10px; gap: 10px; flex-wrap: wrap;">
+              <div style="flex: 1; min-width: 120px;">
+                <label style="font-weight: bold; color: #c2410c;">特價點數：</label>
+                <input type="number" id="prodDiscPriceInput" value="20" min="1" style="width: 100%; padding: 6px; border-radius: 6px; border: 1.5px solid #ea580c; font-weight: 900; color: #c2410c; text-align: center; box-sizing: border-box;">
+              </div>
+              <div style="flex: 1.5; min-width: 140px;">
+                <label style="font-weight: bold; color: #c2410c;">促銷標籤文字：</label>
+                <input type="text" id="prodDiscLabelInput" value="🔥 本週特惠" placeholder="例如: 限時下殺、期中考特惠" style="width: 100%; padding: 6px; border-radius: 6px; border: 1.5px solid #ea580c; font-weight: bold; box-sizing: border-box;">
+              </div>
+            </div>
+          </div>
+          <!-- 上架狀態控制 -->
+          <div style="background: #f0fdf4; border: 1.5px solid #bbf7d0; border-radius: 8px; padding: 10px;">
+            <label style="font-weight: bold; color: #166534; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;">
+              <input type="checkbox" id="prodIsPublishedCb" checked style="transform: scale(1.2);">
+              <span>📢 上架公開（學生端可見；若取消勾選則為「草稿隱藏」，僅老師後台可見）</span>
+            </label>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px;">
+          <button style="background: #ea580c; color: white; border: none; padding: 9px 22px; border-radius: 8px; font-weight: 900; font-size: 14px; cursor: pointer;" onclick="saveProductFromModal()">💾 儲存並上架商品</button>
+          <button style="background: #94a3b8; color: white; border: none; padding: 9px 16px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer;" onclick="closeModalById('modalAddEditProduct')">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🖨️ 列印預覽與列印執行 Modal (含專屬 #printableArea) -->
+    <div id="modalPrintPreview" class="modal-overlay">
+      <div class="modal-content" style="max-width: 800px; width: 95%;">
+        <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 12px;">
+          <h3 style="margin: 0; color: #1e293b;" id="printModalTitle">🖨️ 列印預覽</h3>
+          <div style="display: flex; gap: 8px;">
+            <button style="background: #2563eb; color: white; border: none; padding: 8px 20px; border-radius: 8px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 2px 8px rgba(37,99,235,0.35);" onclick="executeBrowserPrint()">🖨️ 確認送往印表機</button>
+            <button class="btn-close-modal" onclick="closeModalById('modalPrintPreview')">✕ 關閉</button>
+          </div>
+        </div>
+
+        <!-- 真正送給印表機輸出的內容容器 -->
+        <div id="printableArea" style="background: white; padding: 10px;">
+          <div id="printableContent"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ⭐ 主分頁切換列（學生端 / 教師端） -->
+    <div class="main-tab-bar">
+      <button id="mainTabBtn_student" class="main-tab-btn active-student" onclick="switchMainTab('student')">
+        👨‍🎓 學生端
+      </button>
+      <button id="mainTabBtn_teacher" class="main-tab-btn" onclick="requestTeacherAccess()">
+        👩‍🏫 教師端 🔒
+      </button>
+    </div>
+
+    <!-- ===================== 學生端 ===================== -->
+    <div id="mainContent_student">
+
+      <!-- 學生子分頁列 -->
+      <div class="student-subtab-bar">
+        <button class="student-subtab-btn active" id="stuSubBtn_attend" onclick="switchStudentSubTab('attend')">📋 簽到 / 打字 / 搶答活動</button>
+        <button class="student-subtab-btn" id="stuSubBtn_submit" onclick="switchStudentSubTab('submit')">📤 繳交作業</button>
+        <button class="student-subtab-btn" id="stuSubBtn_shop" onclick="switchStudentSubTab('shop')">🛍️ 獎勵商城</button>
+        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.3.1</span>
+      </div>
+
+      <!-- 子頁 1：簽到 / 打字 / 搶答活動 -->
+      <div id="stuSubContent_attend" class="student-subtab-content active">
+
+        <!-- ⭐ 學生頂部操作列 -->
+        <div class="unified-top-bar">
+          <div class="top-bar-section">
+            <label>班級：</label>
+            <select id="classSelect" onchange="switchStudentClass()"></select>
+            <label style="margin-left:4px;">座號姓名：</label>
+            <select id="studentSelfSelect" onchange="onStudentSelectChange()"></select>
+          </div>
+
+          <div class="top-bar-section">
+            <button id="btnCheckIn" class="btn-checkin-default" onclick="doSelfCheckIn()">簽到</button>
+            <button id="btnBringBook" class="btn-book-default" onclick="doBringBook()">帶課本</button>
+            <button id="btnQuizTask" class="btn-quiz-default" onclick="doQuizTask()">搶答</button>
+          </div>
+
+          <div class="top-bar-section">
+            <button class="btn-help" onclick="openHelpInline()">📖 說明</button>
+          </div>
+        </div>
+
+        <!-- ⭐ 學生簽到完畢高亮看板 -->
+        <div id="studentCheckedNoticeBoard" class="student-checked-board" style="display:none;">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span style="font-size:28px;">🎉</span>
+            <div>
+              <div style="font-size:16px; font-weight:900; color:#065f46;" id="checkedStudentWelcomeText">已完成點名簽到！</div>
+              <div style="font-size:13px; color:#047857; font-weight:bold;" id="checkedStudentAccountText">校務帳號：讀取中...</div>
+            </div>
+          </div>
+          <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+            <div style="background:white; padding:8px 14px; border-radius:10px; border:1.5px solid #a7f3d0; text-align:center;">
+              <span style="font-size:11px; color:#065f46; font-weight:bold;">🏆 本週得分</span><br>
+              <b id="studentCurrentScoreNum" style="font-size:18px; color:#059669;">+0</b>
+            </div>
+            <!-- ⭐ 目前全學期總分 (只增不減，期末結算用) -->
+            <div style="background:#ffffff; padding:8px 14px; border-radius:10px; border:2px solid #3b82f6; text-align:center; box-shadow:0 2px 8px rgba(59,130,246,0.15);">
+              <span style="font-size:11px; color:#1d4ed8; font-weight:900;">🌟 學期總成績</span><br>
+              <b id="studentTotalScoreNum" style="font-size:20px; color:#1d4ed8; font-weight:900;">0</b>
+            </div>
+            <!-- ⭐ 可用獎勵金幣 (可用於商城換禮品，與學期成績雙軌分開) -->
+            <div style="background:#fffbeb; padding:8px 16px; border-radius:10px; border:2px solid #f59e0b; text-align:center; box-shadow:0 2px 8px rgba(245,158,11,0.2);">
+              <span style="font-size:11px; color:#b45309; font-weight:900;">🪙 可用金幣</span><br>
+              <b id="studentCoinsNum" style="font-size:22px; color:#d97706; font-weight:900;">0</b>
+            </div>
+            <div id="studentTaskBadges" style="display:flex; gap:4px;">
+              <span class="dot-badge active-attend" title="點名已簽到">點</span>
+              <span class="dot-badge" id="studentMyBadgeTyping" title="打字挑戰">打</span>
+              <span class="dot-badge" id="studentMyBadgeQuiz" title="搶答任務">搶</span>
+              <span class="dot-badge" id="studentMyBadgeWork" title="作業繳交">業</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 學生搶答排行榜局部卡片 -->
+        <div id="inlineQuizRankCard" style="display:none; background:#fff1f2; border:2.5px solid #f43f5e; border-radius:14px; padding:16px;">
+          <h4 style="margin-top:0; color:#e11d48; display:flex; align-items:center; justify-content:space-between;">
+            <span>⚡ 本堂課即時搶答排行榜</span>
+            <button style="background:#64748b; color:white; border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;" onclick="closeQuizRankInline()">收起關閉</button>
+          </h4>
+          <div class="kahoot-pill-container" id="studentKahootContainer"></div>
+        </div>
+
+        <!-- 內頁直列說明卡片 -->
+        <div id="inlineHelpCard" style="display:none; background:#f8fafc; padding:18px; border-radius:14px; border:2px solid #cbd5e1;">
+          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.3.1</span></h4>
+          <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#334155;">
+            <div style="background:#e0f2fe; padding:12px; border-radius:10px;">
+              <b>🟢🔵🔴🍊🟣 狀態燈號圖示說明：</b><br>
+              • <code>🟢 點</code>：簽到完成。<br>
+              • <code>🔵 打</code>：完成打字大冒險挑戰。<br>
+              • <code>🔴 搶</code>：完成課堂「⚡ 搶答任務」。<br>
+              • <code>🍊 業</code>：上傳作業截圖。<br>
+              • <code>🟣 組</code>：小組組長或合作任務標記。
+            </div>
+            <div style="background:#fef3c7; padding:12px; border-radius:10px;">
+              <b>🔥 打字狂熱與無敵模式：</b> 連續打對可啟動倍率加成！若打錯字按 Enter 會自動換下一題並重置連擊數！
+            </div>
+          </div>
+          <button style="background:#64748b; color:white; border:none; padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer; margin-top:12px;" onclick="closeHelpInline()">收起關閉</button>
+        </div>
+
+        <!-- ⭐ 🎮 打字大冒險內嵌區塊 -->
+        <div class="typing-card-inline" id="typingGameBox">
+          <div id="gameWelcomeBanner" class="typing-banner">👋 請先於上方選擇【班級】與【座號姓名】</div>
+
+          <div class="typing-stats-row">
+            <div style="display:inline-flex; gap:8px; align-items:center;">
+              <select id="gameTimeSelect" style="padding:6px 10px; border-radius:8px; font-weight:bold;">
+                <option value="120" selected>⏱ 2 分鐘</option>
+                <option value="180">⏱️ 3 分鐘</option>
+              </select>
+              <select id="gameCategorySelect" style="padding:6px 10px; border-radius:8px; font-weight:bold;">
+                <option value="ALL">全部混合題型</option>
+              </select>
+            </div>
+
+            <div style="display:inline-flex; gap:14px; align-items:center;">
+              <span class="stats-badge" id="gameStreakBadge">連擊：<b id="gameStreakNum" style="color:#d97706; font-size:16px;">0</b></span>
+              <span class="stats-badge">得分：<b id="gameScore" style="color:#2563eb; font-size:16px;">0</b></span>
+              <span class="stats-badge">剩餘：<b id="gameTimer" style="color:#e11d48; font-size:16px;">120s</b></span>
+            </div>
+          </div>
+
+          <div class="typing-display" id="typingDisplayBox">
+            <div id="gameWord" class="target-word">題庫就緒</div>
+            <div id="gameZhuyin" class="target-zhuyin">請先於上方選擇學生座號</div>
+          </div>
+
+          <div>
+            <input type="text" id="gameInput" class="type-input" placeholder="選擇座號後點擊【立馬挑戰】" disabled autocomplete="off">
+          </div>
+
+          <div id="gameUploadStatus" style="font-size:13px; font-weight:bold; color:#059669; min-height:20px;"></div>
+          
+          <div style="margin-top:6px;">
+            <button id="gameStartBtn" style="background:#cbd5e1; color:#64748b; border:none; padding:12px 42px; font-size:20px; font-weight:900; border-radius:28px; cursor:pointer;" onclick="handleStartBtnClick()">🚀 立馬挑戰</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 子頁 2：繳交作業 -->
+      <div id="stuSubContent_submit" class="student-subtab-content">
+        <div style="background:white; padding:24px; border-radius:16px; border:2px dashed #0984e3; box-shadow:0 4px 15px rgba(0,0,0,0.06);">
+          <h3 style="margin-top:0; color:#0984e3;">📤 電腦課作業截圖繳交區</h3>
+          <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:8px 12px; font-size:13px; margin-bottom:16px; color:#166534; font-weight:bold;">
+            📧 身分：<span id="userAccountText">已登入學生課堂端</span>
+          </div>
+          <div class="upload-box" onclick="document.getElementById('uploadFileInput').click()">
+            <span id="uploadPlaceholder">📸 點擊選擇圖片 或 將圖片拖曳至此</span>
+            <img id="uploadPreviewImg" style="max-height:180px; display:none; margin:0 auto;" />
+            <input type="file" id="uploadFileInput" accept="image/*" style="display:none;" onchange="handleWorkFileSelect(event)">
+          </div>
+          <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button style="background:#0984e3; color:white; border:none; padding:10px 24px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:14px;" onclick="submitStudentWork()">🚀 送出繳交作業</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 子頁 3：獎勵商城（正式實裝） -->
+      <div id="stuSubContent_shop" class="student-subtab-content">
+        <!-- 商城頂部狀態列 -->
+        <div class="shop-student-header">
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <span style="font-size:32px;">🛍️</span>
+            <div>
+              <div style="font-size:18px; font-weight:900; color:#c2410c;">電腦教室榮譽獎勵商城</div>
+              <div style="font-size:13px; color:#7c2d12;">課堂努力獲得的「智慧金幣」可在這裡兌換精選禮品！兌換不影響學期成績！</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div class="coin-balance-pill">
+              <span style="font-size:13px;">🪙 目前可用金幣：</span>
+              <b id="studentShopCoinsBadge" style="font-size:24px; color:#b45309;">0</b>
+              <span style="font-size:12px;">枚</span>
+            </div>
+            <button class="btn-shop-history" onclick="openStudentShopHistoryModal()">📜 我的兌換紀錄</button>
+            <button class="btn-shop-refresh" onclick="loadShopDataForStudent()">🔄 重新整理</button>
+          </div>
+        </div>
+
+        <!-- 商品清單卡片網格 -->
+        <div id="shopProductGrid" class="shop-product-grid">
+          <div style="grid-column:1/-1; text-align:center; padding:30px; color:#94a3b8; font-weight:bold;">
+            ⏳ 正在為您載入最新精選獎品清單中...
+          </div>
+        </div>
+      </div>
+
+    </div><!-- end mainContent_student -->
+
+    <!-- ===================== 教師端 ===================== -->
+    <div id="mainContent_teacher" style="display:none;">
+
+      <!-- 教師快捷工具列 -->
+      <div class="teacher-action-bar">
+        <label>班級：</label>
+        <select id="adminClassSelectBar" onchange="onAdminClassBarChange()"></select>
+        <label style="margin-left:6px;">週次：</label>
+        <select id="adminWeekSelectBar" onchange="loadAdminClassData()"></select>
+
+        <button class="btn-record" style="margin-left:8px;" onclick="saveRecordsWithSummary()">💾 儲存本週紀錄與進度</button>
+        <button class="btn-reset-week" onclick="resetAllScoresForWeek()">🧹 重置全班本週分數</button>
+
+        <button class="btn-lock-teacher" onclick="lockTeacherAdmin()" style="margin-left: auto; background: #475569; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;">🔒 鎖定教師端</button>
+        <button class="btn-tab-switch admin-mode" style="margin-left: 8px;" onclick="switchMainTab('student')">📋 返回學生首頁</button>
+      </div>
+
+      <div class="admin-panel-card">
+        <div class="admin-subtab-header">
+          <button class="admin-subtab-btn active" id="adminSubBtn_seat" onclick="switchAdminSubTab('seat')">🪑 座位管理</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_score" onclick="switchAdminSubTab('score')">📊 成績與評估</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_import" onclick="switchAdminSubTab('import')">📥 班級名單匯入 ⭐</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_shop" onclick="switchAdminSubTab('shop')">🛍️ 商城與出貨 ⭐</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_env" onclick="switchAdminSubTab('env')">⚙️ 系統環境</button>
+        </div>
+
+        <!-- 子頁簽 1：座位點名表 -->
+        <div id="adminSubTab_seat" class="admin-subtab-content active">
+          <h4 style="margin: 0 0 8px 0; color: #2c3e50; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <span>🪑 即時座位點名表與燈號維護 (卡片支援拖曳或點選交換位置)</span>
+            <div style="display:flex; gap:8px;">
+              <button style="background:#10b981; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; box-shadow:0 2px 6px rgba(16,185,129,0.3);" onclick="saveSeats()">💾 儲存座位擺設</button>
+              <button style="background:#e67e22; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;" onclick="clearCurrentClassCheckIn()">🧹 清空本堂點名/搶答</button>
+              <button style="background:#2563eb; color:white; border:none; padding:6px 12px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px;" onclick="loadAdminClassData()">🔄 即時重整</button>
+            </div>
+          </h4>
+
+          <!-- ⚡ 搶答名次看板 -->
+          <div id="quizRankBoard" class="quiz-rank-board-kahoot" style="display:none;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+              <span style="font-weight:900; color:#e11d48; font-size:15px; display:flex; align-items:center; gap:6px;">
+                ⚡ 課堂搶答進行中 (即時順位卡片)
+              </span>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <button id="btnToggleQuizOpen" style="background:#e11d48; color:white; border:none; padding:6px 14px; border-radius:8px; font-weight:bold; font-size:13px; cursor:pointer; box-shadow:0 2px 6px rgba(225,29,72,0.3);" onclick="toggleQuizOpenState()">🔴 搶答未開放 (點擊開啟)</button>
+                <button style="background:#10b981; color:white; border:none; padding:8px 18px; border-radius:8px; font-weight:900; font-size:14px; cursor:pointer; box-shadow:0 2px 8px rgba(16,185,129,0.35);" onclick="autoApplyQuizBonusBatch()">⚡ 一鍵加分</button>
+                <button style="background:#f43f5e; color:white; border:none; padding:6px 12px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;" onclick="loadQuizRankBoard()">🔄 刷洗名次</button>
+              </div>
+            </div>
+            <div class="kahoot-pill-container" id="kahootPillContainer"></div>
+          </div>
+
+          <div class="classroom-grid" id="classroomContainer"></div>
+        </div>
+
+
+
+        <!-- 子頁簽 3：成績與評估管理 -->
+        <div id="adminSubTab_score" class="admin-subtab-content">
+          <h4 style="margin-top: 0; color: #2c3e50; margin-bottom: 8px;">📊 成績與期末評估管理系統</h4>
+
+          <div class="four-inline-subtab-header">
+            <button class="four-inline-btn active" id="fourBtn_termReport" onclick="switchFourInlineTab('termReport')">📑 期末學期總成績評估報告</button>
+            <button class="four-inline-btn" id="fourBtn_typingStats" onclick="switchFourInlineTab('typingStats')">📊 打字成績流水帳紀錄</button>
+            <button class="four-inline-btn" id="fourBtn_optionsConfig" onclick="switchFourInlineTab('optionsConfig')">📌 課堂平時加扣分選項管理</button>
+            <button class="four-inline-btn" id="fourBtn_typingRules" onclick="switchFourInlineTab('typingRules')">🎮 打字大冒險狂熱加分規則</button>
+            <button class="four-inline-btn" id="fourBtn_quizRules" onclick="switchFourInlineTab('quizRules')">⚡ 課堂搶答任務加分規則</button>
+          </div>
+
+          <div id="fourTab_termReport" class="four-inline-content active">
+            <div style="background:#e0f2fe; border:1px solid #7dd3fc; border-radius:6px; padding:8px 12px; font-size:12px; color:#0369a1; font-weight:bold; margin-bottom:10px;">
+              💡 學期總成績公式：<code>學期總成績 = ∑(第1週~第20週 課堂加扣分累積總和) + 打字測驗最高分轉換加分</code>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+              <label style="font-size:13px; font-weight:bold;">選擇班級：</label>
+              <select id="reportClassSelectInline" style="padding:4px 8px; font-weight:bold;" onchange="loadTermReportDataInline()"></select>
+              <button style="background:#27ae60; color:white; border:none; padding:5px 12px; border-radius:4px; font-weight:bold; cursor:pointer;" onclick="exportTermReportCSV()">📥 匯出期末成績 CSV</button>
+            </div>
+            <div style="overflow-x: auto; max-height: 420px;">
+              <table class="report-table" id="termReportTableInline"></table>
+            </div>
+          </div>
+
+          <div id="fourTab_typingStats" class="four-inline-content">
+            <h5 style="margin-top:0; color:#1e293b;">📊 學生打字練習歷史流水帳紀錄</h5>
+            <div style="overflow-x: auto; max-height: 420px;">
+              <table class="stats-table" id="typingStatsTableInline"></table>
+            </div>
+          </div>
+
+          <div id="fourTab_optionsConfig" class="four-inline-content">
+            <h5 style="margin-top:0; color:#1e293b;">📌 設定點名表快選加扣分按鈕名稱與權重</h5>
+            <div id="scoreOptionList"></div>
+            <div style="margin-top:12px; display:flex; gap:10px;">
+              <button style="background: #3498db; color: white; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="addScoreOptionRow()">➕ 新增加扣分選項</button>
+              <button style="background: #27ae60; color: white; border: none; padding: 6px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="saveScoreConfigData()">💾 儲存選項設定</button>
+            </div>
+          </div>
+
+          <div id="fourTab_typingRules" class="four-inline-content">
+            <h5 style="margin-top:0; color:#0369a1;">🎮 設定打字大冒險「正常/狂熱/無敵」三態加成與門檻</h5>
+            <div style="background:#eff6ff; border:1px solid #bae6fd; border-radius:8px; padding:10px; font-size:12px; color:#0284c7; margin-bottom:10px; font-weight:bold;">
+              🔥 連擊進入狂熱狀態可觸發分數倍率加成；無敵狀態更是威力全開！
+            </div>
+
+            <table class="rule-table">
+              <thead>
+                <tr><th>狀態名稱</th><th>連續答對門檻 (題)</th><th>得分倍率加成 (x)</th><th>平時加分數 (+分)</th></tr>
+              </thead>
+              <tbody id="feverRulesTableBody"></tbody>
+            </table>
+
+            <div style="margin-top:12px; font-size:13px; font-weight:bold; color:#0369a1;">
+              達標最低總得分門檻：<input type="number" id="feverMinScoreForBonus" value="100" style="width:70px; text-align:center;"> 分可獲得平時加分
+            </div>
+
+            <button style="background:#0284c7; color:white; border:none; padding:8px 18px; border-radius:6px; font-weight:bold; cursor:pointer; margin-top:14px;" onclick="saveTypingFeverRulesData()">💾 儲存三態加成設定</button>
+          </div>
+
+          <div id="fourTab_quizRules" class="four-inline-content">
+            <h5 style="margin-top:0; color:#e11d48;">⚡ 課堂搶答任務前 N 名加分規則與保底獎勵設定</h5>
+            <p style="font-size:12px; color:#64748b; margin-bottom:12px;">點擊「一鍵加分」時，會自動依搶答名次發放對應加分；未入榜但有參與者給予保底加分：</p>
+
+            <div style="background:#fff1f2; border:1.5px solid #f43f5e; border-radius:8px; padding:10px; font-size:13px; font-weight:bold; color:#be123c; margin-bottom:12px; display:inline-flex; align-items:center; gap:8px;">
+              <span>🛡️ 搶答參與保底加分：</span>
+              <input type="number" step="0.1" value="0.5" id="quizBaseBonusInput" style="width:65px; text-align:center; font-weight:bold; padding:3px;"> 分
+            </div>
+
+            <table class="rule-table" style="max-width:550px;">
+              <thead>
+                <tr><th>搶答順位門檻 (前 N 名)</th><th>加平時分數 (+分)</th><th>操作</th></tr>
+              </thead>
+              <tbody id="quizRuleTableBody"></tbody>
+            </table>
+            <div style="margin-top:12px; display:flex; gap:10px;">
+              <button style="background:#f43f5e; color:white; border:none; padding:6px 14px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="addQuizRuleRow()">➕ 新增搶答加分名次</button>
+              <button style="background:#27ae60; color:white; border:none; padding:6px 18px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveQuizRulesData()">💾 儲存搶答規則設定</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子頁簽 5：系統環境 (整合金幣設定、課表排程、格局編輯與外觀) -->
+        <div id="adminSubTab_env" class="admin-subtab-content">
+          <h3 style="margin-top:0; color:#1e293b;">⚙️ 系統環境、課表排程與課堂規則總設定</h3>
+          
+          <!-- 🪙 卡片 1：智慧金幣活動生效週次與加分懲罰規則設定 -->
+          <div class="env-card-section" style="background:#fefce8; border:1.5px solid #fde047; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <h4 style="margin:0; color:#854d0e; display:flex; align-items:center; gap:8px;">
+                <span>🪙 智慧金幣活動生效週次與加分懲罰規則設定</span>
+              </h4>
+              <button style="background:#ca8a04; color:white; border:none; padding:7px 18px; border-radius:8px; font-weight:900; cursor:pointer;" onclick="saveCoinRewardSettingsFromUi()">💾 儲存金幣與規則設定</button>
+            </div>
+            
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
+              <div>
+                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">📅 金幣活動正式開跑週次：</label>
+                <select id="coinStartWeekSelect" style="padding:6px 12px; border-radius:6px; font-weight:bold; border:1.5px solid #ca8a04; color:#854d0e;"></select>
+                <div style="font-size:11px; color:#a16207; margin-top:3px;">* 僅此週次起獲得之分數納入金幣，歷史分數不計入</div>
+              </div>
+
+              <div>
+                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">⚠️ 搶答重複點擊滿 3 次懲罰幅度：</label>
+                <div style="display:flex; gap:10px; align-items:center; font-size:13px;">
+                  <span>扣學期平時分：</span>
+                  <input type="number" id="quizPenaltyScoreInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 分
+                  <span style="margin-left:8px;">扣金幣：</span>
+                  <input type="number" id="quizPenaltyCoinInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 幣
+                </div>
+              </div>
+            </div>
+
+            <div style="background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
+              <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:6px;">🎁 各項課堂加分獲得金幣數（彈性自訂）：</label>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
+                <div>簽到完成：+<input type="number" id="coinAddCheckInInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>帶課本：+<input type="number" id="coinAddBookInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>打字挑戰：+<input type="number" id="coinAddTypingInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>搶答第 1 名：+<input type="number" id="coinAddQuiz1Input" value="3" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>第 2 名：+<input type="number" id="coinAddQuiz2Input" value="2" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>第 3 名：+<input type="number" id="coinAddQuiz3Input" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 🗓️ 卡片 2：教師課表設定後台 -->
+          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <h4 style="margin:0; color:#2c3e50;">🗓️ 教師課表設定後台</h4>
+              <div style="display:flex; gap:8px;">
+                <button style="background: #27ae60; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="saveScheduleDataInline()">💾 儲存課表</button>
+                <button style="background: #e74c3c; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="resetScheduleDataInline()">🔄 重置空白課表</button>
+              </div>
+            </div>
+            <div style="overflow-x: auto; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+              <table class="schedule-table" id="scheduleTableInline"></table>
+            </div>
+          </div>
+
+          <!-- 📁 卡片 3：題庫分類排序、預設與教師鎖定控制 -->
+          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <h4 style="margin:0; color:#1e3a8a;">📁 題庫分類排序、預設與教師鎖定控制</h4>
+              <button style="background:#2563eb; color:white; border:none; padding:7px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveTeacherLockSettings()">💾 儲存題庫與鎖定設定</button>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+              <label style="font-weight:bold; color:#1e293b;">
+                <input type="checkbox" id="teacherLockGameConfigCheckbox" style="transform:scale(1.2); margin-right:4px;">
+                🔒 教師鎖定學生端題庫與測驗時間（學生無法自行變更）
+              </label>
+              <div style="display:inline-flex; align-items:center; gap:6px;">
+                <span>預設時間：</span>
+                <select id="lockDefaultTimeSelect" style="padding:4px 8px; border-radius:6px; font-weight:bold;">
+                  <option value="120">⏱ 2 分鐘</option>
+                  <option value="180">⏱️ 3 分鐘</option>
+                </select>
+              </div>
+            </div>
+            <p style="font-size:12px; color:#64748b; margin-bottom:8px;">可調整題庫分類於學生端出現順序，並勾選預設分類：</p>
+            <div id="categorySortListContainer" style="display:flex; flex-direction:column; gap:6px; max-width:550px;"></div>
+          </div>
+
+          <!-- 📐 卡片 4：教室格局與座位編號宮格編輯器 -->
+          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <h4 style="margin: 0; color: #2c3e50;">📐 教室格局與座位編號宮格編輯器</h4>
+              <button style="background: #2563eb; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="saveLayoutGridData()">💾 儲存最新教室格局</button>
+            </div>
+            <p style="font-size:13px; color:#64748b; margin-bottom:8px;">您可以直接在下方宮格修改【座位編號】或改為【AISLE (走道)】：</p>
+            <div style="overflow-x: auto; max-height: 420px; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+              <table class="layout-grid-table" id="layoutGridTable"></table>
+            </div>
+          </div>
+
+          <!-- 🖼 卡片 5：系統底圖 Banner -->
+          <div class="env-card-section env-card-warm-yellow" style="border-radius:12px; padding:16px;">
+            <h4 style="margin-top:0; color:#854d0e;">🖼 更換系統底圖 Banner (支援公開網址或 Google Drive 分享連結)</h4>
+            <input type="text" id="customBgUrlInput" placeholder="https://drive.google.com/file/d/xxx/view?usp=sharing" style="width:100%; padding:8px; border-radius:6px; border:1px solid #fde047; font-size:13px; margin-bottom:12px;">
+            
+            <div style="display:flex; gap:10px;">
+              <button style="background:#ca8a04; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveCustomBackground()">💾 儲存並套用底圖</button>
+              <button style="background:#64748b; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="resetCustomBackground()">🔄 恢復預設底圖</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子頁簽 6：班級名單批次匯入 -->
+        <div id="adminSubTab_import" class="admin-subtab-content">
+          <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 2px solid #3b82f6; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <h3 style="margin:0; color:#1e40af;">📥 班級學生名冊批次匯入系統</h3>
+              <button style="background:#2563eb; color:white; border:none; padding:7px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="fillSampleImportData()">📋 填入 5 欄範例資料測試</button>
+            </div>
+            <p style="margin:2px 0 6px 0; font-size:13px; color:#1e3a8a;">
+              支援直接從 <b>Excel 或 Google 試算表</b> 複製整欄貼上（支援 Tab、逗號或空格分隔），自動建立該班專屬第 1~20 週成績試算表與座位配置！
+            </p>
+            <div style="font-size:13px; font-weight:bold; color:#1e293b;">支援標準欄位格式（5 欄）：</div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0;">
+              <span style="background:#1e40af; color:white; padding:3px 10px; border-radius:6px; font-size:13px; font-weight:900;">第 1 欄：班級</span>
+              <span style="background:#1e40af; color:white; padding:3px 10px; border-radius:6px; font-size:13px; font-weight:900;">第 2 欄：座號</span>
+              <span style="background:#1e40af; color:white; padding:3px 10px; border-radius:6px; font-size:13px; font-weight:900;">第 3 欄：姓名</span>
+              <span style="background:#1e40af; color:white; padding:3px 10px; border-radius:6px; font-size:13px; font-weight:900;">第 4 欄：帳號</span>
+              <span style="background:#047857; color:white; padding:3px 10px; border-radius:6px; font-size:13px; font-weight:900;">第 5 欄：備註 (選填)</span>
+            </div>
+            <div style="font-size:12px; color:#475569;">
+              * 備註欄會自動同步至【學生備註】工作表，並在座位卡片上顯示 📝 懸停提醒！若貼上時無「班級」欄位，可由下方預設班級自動填補。
+            </div>
+          </div>
+
+          <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; background:#f8fafc; padding:12px 16px; border-radius:10px; border:1px solid #e2e8f0; margin-top:10px;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label style="font-size:13px; font-weight:900; color:#1e293b;">預設班級代碼：</label>
+              <input type="text" id="importDefaultClassInput" placeholder="例如: 301" style="padding:6px 12px; border-radius:6px; border:1.5px solid #cbd5e1; width:120px; font-weight:bold;">
+            </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <label style="font-size:13px; font-weight:900; color:#1e293b;">匯入模式：</label>
+              <label style="font-size:13px; cursor:pointer;"><input type="radio" name="importModeRadio" value="overwrite" checked> 🔄 覆蓋該班原有資料 (重建該班成績表與座位)</label>
+              <label style="font-size:13px; cursor:pointer; margin-left:8px;"><input type="radio" name="importModeRadio" value="append"> ➕ 追加新增</label>
+            </div>
+          </div>
+
+          <textarea id="importRawTextInput" style="width:100%; min-height:160px; font-family:Consolas, monospace; font-size:13px; padding:12px; border-radius:8px; border:1.5px solid #94a3b8; box-sizing:border-box; outline:none; resize:vertical; background:#ffffff; line-height:1.5; margin-top:10px;" placeholder="請在此貼上學生名冊文字...&#10;範例：&#10;301	1	王小明	s11201	數學小老師&#10;301	2	李大華	s11202	注意視力需坐前排&#10;301	3	張美美	s11203&#10;301	4	陳建宇	s11204	上課容易分心"></textarea>
+
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+            <button style="background:#0984e3; color:white; border:none; padding:9px 20px; border-radius:8px; font-size:14px; font-weight:900; cursor:pointer;" onclick="previewImportData()">🔍 1. 解析並預覽名單</button>
+            <button id="btnExecuteImport" style="background:#10b981; color:white; border:none; padding:9px 24px; border-radius:8px; font-size:14px; font-weight:900; cursor:pointer;" onclick="executeBatchImport()">🚀 2. 確認執行匯入並建立試算表架構</button>
+            <button style="background:#64748b; color:white; border:none; padding:9px 14px; border-radius:8px; font-size:13px; font-weight:bold; cursor:pointer;" onclick="clearImportForm()">清空文字</button>
+            <span id="importStatusText" style="font-size:13px; font-weight:bold; color:#2563eb;"></span>
+          </div>
+
+          <div id="importPreviewArea" style="display:none; margin-top:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <h4 style="margin:0; color:#1e293b;" id="importPreviewSummary">名單解析預覽</h4>
+              <span style="font-size:12px; color:#64748b;">請確認欄位對應是否正確，確認無誤後點擊上方「確認執行匯入」</span>
+            </div>
+            <div style="max-height:280px; overflow-y:auto; border:1.5px solid #cbd5e1; border-radius:8px; background:white;">
+              <table class="report-table" style="width:100%; border-collapse:collapse; font-size:13px;">
+                <thead>
+                  <tr style="background:#1e293b; color:white;">
+                    <th style="padding:8px; border:1px solid #cbd5e1;">序號</th>
+                    <th style="padding:8px; border:1px solid #cbd5e1;">班級</th>
+                    <th style="padding:8px; border:1px solid #cbd5e1;">座號</th>
+                    <th style="padding:8px; border:1px solid #cbd5e1;">姓名</th>
+                    <th style="padding:8px; border:1px solid #cbd5e1;">校務帳號</th>
+                    <th style="padding:8px; border:1px solid #cbd5e1;">備註 (提醒事項)</th>
+                  </tr>
+                </thead>
+                <tbody id="importPreviewTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子頁簽 7：🛍️ 商城商品上架與出貨標籤列印 -->
+        <div id="adminSubTab_shop" class="admin-subtab-content">
+          <div style="background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border: 2px solid #ea580c; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <h3 style="margin: 0; color: #9a3412;">🛍️ 獎勵商城管理與課前出貨標籤系統</h3>
+              <p style="margin: 4px 0 0 0; font-size: 13px; color: #c2410c;">
+                管理商城獎品定價與打折促銷；課前一鍵列印「巡位核對單」或「禮品標籤貼紙」直接放學生桌上！
+              </p>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button style="background: #ea580c; color: white; border: none; padding: 8px 18px; border-radius: 8px; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);" onclick="openAddProductModal()">➕ 上架新商品</button>
+              <button style="background: #64748b; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer;" onclick="loadAdminShopAllData()">🔄 重新整理</button>
+            </div>
+          </div>
+
+          <!-- 區塊一：上架商品清單 -->
+          <div style="background: white; border: 1.5px solid #fed7aa; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+            <h4 style="margin: 0 0 10px 0; color: #9a3412; display: flex; align-items: center; justify-content: space-between;">
+              <span>📦 現正上架商品列表 (<span id="adminProductCount">0</span> 件)</span>
+            </h4>
+            <div style="overflow-x: auto;">
+              <table class="report-table" id="adminProductTable" style="width:100%; font-size:13px;">
+                <thead>
+                  <tr style="background:#ea580c; color:white;">
+                    <th style="width:50px;">縮圖</th>
+                    <th>商品名稱與簡介</th>
+                    <th style="width:90px;">原價</th>
+                    <th style="width:110px;">促銷特價</th>
+                    <th style="width:70px;">庫存</th>
+                    <th style="width:70px;">已兌換</th>
+                    <th style="width:70px;">狀態</th>
+                    <th style="width:110px;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="adminProductTableBody">
+                  <tr><td colspan="8" style="text-align:center; padding:16px; color:#94a3b8;">載入中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 區塊二：課前出貨與標籤列印 -->
+          <div style="background: white; border: 1.5px solid #bae6fd; border-radius: 12px; padding: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; border-bottom: 2px solid #e0f2fe; padding-bottom: 10px;">
+              <div>
+                <h4 style="margin: 0; color: #0284c7; font-size: 16px;">🏷️ 課前出貨核對與「禮物標籤貼紙」列印中心</h4>
+                <p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">
+                  依班級、座號嚴格排序，課前印好直接貼在禮物上放座位，免去課堂排隊混亂！
+                </p>
+              </div>
+
+              <!-- 篩選列與列印按鈕組 -->
+              <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <label style="font-size: 13px; font-weight: bold;">班級：</label>
+                <select id="adminShopClassFilter" style="padding: 6px 10px; border-radius: 6px; font-weight: bold; border: 1.5px solid #cbd5e1;" onchange="loadAdminRedemptionLogs()">
+                  <option value="ALL">全部班級</option>
+                </select>
+
+                <label style="font-size: 13px; font-weight: bold; margin-left: 6px;">狀態：</label>
+                <select id="adminShopStatusFilter" style="padding: 6px 10px; border-radius: 6px; font-weight: bold; border: 1.5px solid #cbd5e1;" onchange="loadAdminRedemptionLogs()">
+                  <option value="待發放" selected>⏳ 待發放 (未領取)</option>
+                  <option value="ALL">全部狀態紀錄</option>
+                </select>
+
+                <button style="background: #0284c7; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 900; font-size: 13px; cursor: pointer;" onclick="openPrintChecklistModal()">📋 列印巡位核對單</button>
+                <button style="background: #2563eb; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 900; font-size: 13px; cursor: pointer; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);" onclick="openPrintStickersModal()">🏷️ 列印禮物標籤貼紙</button>
+                <button style="background: #10b981; color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 900; font-size: 13px; cursor: pointer;" onclick="batchMarkClassDelivered()">✅ 一鍵標記【已發放】</button>
+              </div>
+            </div>
+
+            <!-- 兌換紀錄明細表 -->
+            <div style="overflow-x: auto; max-height: 400px;">
+              <table class="report-table" id="adminRedeemTable" style="width:100%; font-size:13px;">
+                <thead>
+                  <tr style="background:#0284c7; color:white;">
+                    <th style="width:40px;"><input type="checkbox" id="selectAllRedeemCb" onchange="toggleSelectAllRedeem(this)"></th>
+                    <th>班級</th>
+                    <th>座號</th>
+                    <th>姓名</th>
+                    <th>兌換獎品</th>
+                    <th>消耗金幣</th>
+                    <th>兌換時間</th>
+                    <th>狀態</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="adminRedeemTableBody">
+                  <tr><td colspan="9" style="text-align:center; padding:16px; color:#94a3b8;">載入中...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let seatLayoutMap = [];
+    let classCache = {};
+    let currentClass = "";
+    let isTeacherUnlocked = false;
+    let isQuizOpen = false;
+    let currentCoinSettings = {
+      coinStartWeek: 12,
+      checkInCoin: 1,
+      bookCoin: 1,
+      typingCoin: 1,
+      quiz1Coin: 3,
+      quiz2Coin: 2,
+      quiz3Coin: 1,
+      quizOtherCoin: 1,
+      quizPenaltyScore: 0.5,
+      quizPenaltyCoin: 0.5
+    };
+    let userGoogleAccount = "";
+    let buttonOptions = [];
+    let currentFeverRules = null;
+    let currentLockConfig = null;
+    let quizRulesConfigObj = { rules: [], baseBonus: 0.5 };
+    let globalStudentsMap = {};
+
+    let gameRawQuestions = [];
+    let gameCurrentItem = null;
+    let gameScore = 0, gameCorrect = 0, gameStreak = 0, gameTimeLeft = 120, gameTimerInterval = null, gameIsPlaying = false, gameIsComposing = false;
+    let currentStudentObj = null;
+    let maxStateReached = "正常狀態";
+
+    // 拖曳或點選交換座位
+    let draggedSeatId = null;
+    let selectedSwapSeatId = null;
+    let refreshTimer = null;
+
+    window.onload = function() {
+      const urlParams = new URLSearchParams(window.location.search);
+      const isParamAdmin = (urlParams.get('page') === 'admin');
+
+      // 使用 sessionStorage：關閉分頁或瀏覽器自動上鎖
+      if (sessionStorage.getItem('TEACHER_ADMIN_UNLOCKED') === 'TRUE') {
+        isTeacherUnlocked = true;
+      }
+
+      google.script.run.withSuccessHandler(data => {
+        userGoogleAccount = data.userEmail || "已登入學生課堂端 (校園網域)";
+        document.getElementById('userAccountText').innerText = userGoogleAccount;
+        if (data.bgUrl) applyStyleTheme(data.bgUrl);
+
+        if (data.typingRules) {
+          currentFeverRules = data.typingRules;
+          renderFeverRulesTable(currentFeverRules);
+        }
+        if (data.gameConfig) {
+          currentLockConfig = data.gameConfig;
+          applyTeacherLockSettingsToStudent(currentLockConfig);
+        }
+
+        if (data.quizIsOpen !== undefined) {
+          isQuizOpen = !!data.quizIsOpen;
+          updateQuizButtonOpenVisual();
+        }
+
+        if (data.coinSettings) {
+          populateCoinSettingsToUi(data.coinSettings);
+        }
+
+        if (data.allStudentsMap) {
+          globalStudentsMap = data.allStudentsMap;
+          populateClassSelect(Object.keys(globalStudentsMap));
+          populateAdminClassBarSelect(Object.keys(globalStudentsMap));
+          
+          var targetClassKey = data.currentClassByTime || Object.keys(globalStudentsMap)[0] || "311";
+          if (globalStudentsMap[targetClassKey]) {
+            document.getElementById('classSelect').value = targetClassKey;
+            document.getElementById('adminClassSelectBar').value = targetClassKey;
+            switchStudentClass();
+          }
+        }
+
+        if (isParamAdmin) {
+          switchMainTab('admin');
+          if (!isTeacherUnlocked) {
+            openModalById('passwordModal');
+            document.getElementById('teacherPwdInput').focus();
+          }
+        }
+      }).getInitialData();
+
+      google.script.run.withSuccessHandler(config => {
+        const adminWeekSelect = document.getElementById('adminWeekSelectBar');
+        if (adminWeekSelect) {
+          adminWeekSelect.innerHTML = '';
+          for (let i = 1; i <= 20; i++) {
+            let opt = document.createElement('option');
+            opt.value = i; opt.innerText = `第 ${i} 週`;
+            if (config.currentWeek && i === Number(config.currentWeek)) opt.selected = true;
+            adminWeekSelect.appendChild(opt);
+          }
+        }
+
+        if (config.buttonOptions) buttonOptions = config.buttonOptions;
+        renderScoreOptionList();
+      }).getScoreSettings();
+
+      setupGameInputListeners();
+      loadSheetQuestions();
+      loadQuizRules();
+
+      // ⭐ 雙向輪詢機制 (教師端與學生端狀態即時同步)
+      if (!refreshTimer) {
+        refreshTimer = setInterval(() => {
+          const teacherSection = document.getElementById('mainContent_teacher');
+          if (teacherSection && teacherSection.style.display !== 'none' && currentClass) {
+            loadAdminClassDataSilent();
+          } else {
+            pollStudentStatusSilent();
+          }
+        }, 3500);
+      }
+    };
+
+    function convertGoogleDriveUrl(url) {
+      if (!url) return "";
+      var match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        return "https://lh3.googleusercontent.com/d/" + match[1];
+      }
+      return url;
+    }
+
+    function applyStyleTheme(bgUrl) {
+      var directUrl = convertGoogleDriveUrl(bgUrl);
+      document.body.style.backgroundImage = `linear-gradient(rgba(238, 242, 245, 0.12), rgba(238, 242, 245, 0.12)), url("${directUrl}")`;
+      document.body.style.backgroundSize = "100% auto";
+      document.body.style.backgroundPosition = "top center";
+      document.getElementById('customBgUrlInput').value = bgUrl;
+    }
+
+    function saveCustomBackground() {
+      const url = document.getElementById('customBgUrlInput').value.trim();
+      if (!url) return alert("請輸入有效的圖片網址！");
+      showToast("正在轉換並儲存底圖中...");
+
+      const directUrl = convertGoogleDriveUrl(url);
+
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        applyStyleTheme(directUrl);
+      }).saveCustomBackgroundImage(directUrl);
+    }
+
+    function resetCustomBackground() {
+      const defaultUrl = "https://lh3.googleusercontent.com/d/10Isij42kstPKwsN1lYsbnqbJjm14Qwc-";
+      google.script.run.withSuccessHandler(msg => {
+        showToast("已恢復預設底圖！");
+        applyStyleTheme(defaultUrl);
+      }).saveCustomBackgroundImage(defaultUrl);
+    }
+
+    function populateAdminClassBarSelect(classList) {
+      const barSelect = document.getElementById('adminClassSelectBar');
+      if (!barSelect) return;
+      barSelect.innerHTML = '';
+      classList.forEach(cls => {
+        let opt = document.createElement('option');
+        opt.value = cls; opt.innerText = cls + ' 班';
+        barSelect.appendChild(opt);
+      });
+    }
+
+    function onAdminClassBarChange() {
+      const val = document.getElementById('adminClassSelectBar').value;
+      document.getElementById('classSelect').value = val;
+      loadAdminClassData();
+    }
+
+    function saveRecordsWithSummary() {
+      const weekNum = document.getElementById('adminWeekSelectBar').value || 1;
+      let note = prompt(`請輸入 ${currentClass} 班【第 ${weekNum} 週】課程重點摘要與備註：`, "");
+      if (note === null) return;
+
+      const list = classCache[currentClass] || [];
+      showToast("正在儲存全班本週紀錄與摘要進度中...");
+
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+      }).saveWeeklyClassRecord(currentClass, weekNum, list, note);
+    }
+
+    function saveSeats() {
+      const list = classCache[currentClass] || [];
+      showToast("正在儲存【" + currentClass + " 班】特製座位配置...");
+
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+      }).saveSeatLayout(currentClass, list);
+    }
+
+    function resetAllScoresForWeek() {
+      if (!confirm(`確定要將 ${currentClass} 班本週全班分數清空重置歸零嗎？`)) return;
+      const weekNum = document.getElementById('adminWeekSelectBar').value || 1;
+
+      const list = classCache[currentClass] || [];
+      list.forEach(s => s.score = 0);
+      renderGrid(list);
+
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+      }).saveWeeklyClassRecord(currentClass, weekNum, list, "");
+    }
+
+    function openScheduleInline() { switchAdminSubTab('bank'); }
+    function openLayoutEditorInline() { switchAdminSubTab('layout'); }
+    function openStudentHomepage() { switchMainTab('student'); }
+
+    function renderFeverRulesTable(rulesObj) {
+      const tbody = document.getElementById('feverRulesTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      rulesObj.thresholds.forEach((r, idx) => {
+        let tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><b>${r.stateName}</b></td>
+          <td><input type="number" value="${r.streakMin}" class="fever-streak" style="width:70px; text-align:center;"> 題</td>
+          <td><input type="number" step="0.1" value="${r.multiplier}" class="fever-mult" style="width:70px; text-align:center;"> x</td>
+          <td>加 <input type="number" value="${r.bonusScore}" class="fever-bonus" style="width:60px; text-align:center; font-weight:bold; color:#10b981;"> 分</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      if (document.getElementById('feverMinScoreForBonus')) {
+        document.getElementById('feverMinScoreForBonus').value = rulesObj.minScoreForTermBonus || 100;
+      }
+    }
+
+    function saveTypingFeverRulesData() {
+      const rows = document.querySelectorAll('#feverRulesTableBody tr');
+      let thresholds = [];
+
+      rows.forEach((row, idx) => {
+        let name = (idx === 0) ? "正常狀態" : ((idx === 1) ? "狂熱狀態" : "無敵狀態");
+        let streak = Number(row.querySelector('.fever-streak').value);
+        let mult = Number(row.querySelector('.fever-mult').value);
+        let bonus = Number(row.querySelector('.fever-bonus').value);
+        thresholds.push({ stateName: name, streakMin: streak, multiplier: mult, bonusScore: bonus });
+      });
+
+      let minScore = Number(document.getElementById('feverMinScoreForBonus').value) || 100;
+      let newRules = { thresholds: thresholds, minScoreForTermBonus: minScore };
+
+      showToast("正在儲存打字三態加成規則中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        currentFeverRules = newRules;
+      }).saveTypingFeverRules(newRules);
+    }
+
+    function renderCategorySortList() {
+      const container = document.getElementById('categorySortListContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      let catList = gameRawQuestions.map(q => q.name);
+      if (catList.indexOf("ALL") === -1) catList.push("ALL");
+
+      catList.forEach((cat, idx) => {
+        let div = document.createElement('div');
+        div.style.cssText = "display:flex; align-items:center; justify-content:space-between; background:white; padding:6px 12px; border-radius:6px; border:1px solid #cbd5e1;";
+        div.innerHTML = `
+          <span><b>${idx + 1}. ${cat}</b></span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <label style="font-size:11px; color:#475569;"><input type="radio" name="defaultCategoryRadio" value="${cat}" ${currentLockConfig && currentLockConfig.defaultCategory === cat ? 'checked' : ''}> 設為預設</label>
+            <button style="padding:2px 6px; cursor:pointer;" onclick="moveCategorySort(${idx}, -1)">▲</button>
+            <button style="padding:2px 6px; cursor:pointer;" onclick="moveCategorySort(${idx}, 1)">▼</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+
+      if (currentLockConfig) {
+        document.getElementById('teacherLockGameConfigCheckbox').checked = !!currentLockConfig.isLocked;
+        document.getElementById('lockDefaultTimeSelect').value = currentLockConfig.defaultTime || 120;
+      }
+    }
+
+    function moveCategorySort(idx, delta) {
+      let targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= gameRawQuestions.length) return;
+      let temp = gameRawQuestions[idx];
+      gameRawQuestions[idx] = gameRawQuestions[targetIdx];
+      gameRawQuestions[targetIdx] = temp;
+      renderCategorySortList();
+      rebuildStudentCategorySelect();
+    }
+
+    function saveTeacherLockSettings() {
+      let isLocked = document.getElementById('teacherLockGameConfigCheckbox').checked;
+      let defaultTime = parseInt(document.getElementById('lockDefaultTimeSelect').value, 10);
+      let selectedDefaultCat = "ALL";
+      let radios = document.getElementsByName('defaultCategoryRadio');
+      for (let r of radios) { if (r.checked) selectedDefaultCat = r.value; }
+
+      let order = gameRawQuestions.map(q => q.name);
+
+      let config = {
+        isLocked: isLocked,
+        defaultTime: defaultTime,
+        defaultCategory: selectedDefaultCat,
+        categoryOrder: order
+      };
+
+      showToast("正在儲存題庫鎖定設定中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        currentLockConfig = config;
+        applyTeacherLockSettingsToStudent(config);
+      }).saveTeacherGameLockConfig(config);
+    }
+
+    function applyTeacherLockSettingsToStudent(config) {
+      if (!config) return;
+      const timeSelect = document.getElementById('gameTimeSelect');
+      const catSelect = document.getElementById('gameCategorySelect');
+
+      if (config.defaultTime) timeSelect.value = config.defaultTime;
+      if (config.defaultCategory) catSelect.value = config.defaultCategory;
+
+      if (config.isLocked) {
+        timeSelect.disabled = true;
+        catSelect.disabled = true;
+        timeSelect.style.background = "#e2e8f0";
+        catSelect.style.background = "#e2e8f0";
+      } else {
+        timeSelect.disabled = false;
+        catSelect.disabled = false;
+        timeSelect.style.background = "#ffffff";
+        catSelect.style.background = "#ffffff";
+      }
+    }
+
+    function loadQuizRules() {
+      google.script.run.withSuccessHandler(configObj => {
+        quizRulesConfigObj = configObj || { rules: [], baseBonus: 0.5 };
+        renderQuizRulesTable(quizRulesConfigObj);
+      }).getQuizBonusRulesConfig();
+    }
+
+    function renderQuizRulesTable(configObj) {
+      const tbody = document.getElementById('quizRuleTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      
+      const rules = configObj.rules || [];
+      if (document.getElementById('quizBaseBonusInput')) {
+        document.getElementById('quizBaseBonusInput').value = configObj.baseBonus !== undefined ? configObj.baseBonus : 0.5;
+      }
+
+      rules.forEach((r, idx) => {
+        let tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>前 <input type="number" value="${r.rank}" class="qrule-rank" style="width:55px; text-align:center;"> 名門檻</td>
+          <td>加 <input type="number" value="${r.bonus}" class="qrule-bonus" style="width:60px; text-align:center; font-weight:bold; color:#e11d48;"> 分</td>
+          <td><button style="background:#ef4444; color:white; border:none; padding:4px 10px; border-radius:4px; cursor:pointer;" onclick="deleteQuizRuleRow(${idx})">🗑️ 刪除</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function addQuizRuleRow() {
+      if (!quizRulesConfigObj.rules) quizRulesConfigObj.rules = [];
+      quizRulesConfigObj.rules.push({ rank: quizRulesConfigObj.rules.length + 1, bonus: 1 });
+      renderQuizRulesTable(quizRulesConfigObj);
+    }
+
+    function deleteQuizRuleRow(idx) {
+      if (!quizRulesConfigObj.rules) return;
+      quizRulesConfigObj.rules.splice(idx, 1);
+      renderQuizRulesTable(quizRulesConfigObj);
+    }
+
+    function saveQuizRulesData() {
+      const rows = document.querySelectorAll('#quizRuleTableBody tr');
+      let newRules = [];
+
+      rows.forEach(row => {
+        let rank = Number(row.querySelector('.qrule-rank').value);
+        let bonus = Number(row.querySelector('.qrule-bonus').value);
+        newRules.push({ rank: rank, bonus: bonus });
+      });
+
+      let baseBonus = Number(document.getElementById('quizBaseBonusInput').value) || 0;
+      let newConfigObj = { rules: newRules, baseBonus: baseBonus };
+
+      showToast("正在儲存搶答規則與保底設定中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        quizRulesConfigObj = newConfigObj;
+      }).saveQuizBonusRulesConfig(newConfigObj);
+    }
+
+    function switchAdminSubTab(subTabName) {
+      document.querySelectorAll('.admin-subtab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.admin-subtab-content').forEach(content => content.classList.remove('active'));
+
+      if (subTabName === 'seat') {
+        const btn = document.getElementById('adminSubBtn_seat');
+        if (btn) btn.classList.add('active');
+        document.getElementById('adminSubTab_seat').classList.add('active');
+        loadQuizRankBoard();
+      } else if (subTabName === 'score') {
+        const btn = document.getElementById('adminSubBtn_score');
+        if (btn) btn.classList.add('active');
+        document.getElementById('adminSubTab_score').classList.add('active');
+        switchFourInlineTab('termReport');
+      } else if (subTabName === 'import') {
+        const btn = document.getElementById('adminSubBtn_import');
+        if (btn) btn.classList.add('active');
+        document.getElementById('adminSubTab_import').classList.add('active');
+      } else if (subTabName === 'shop') {
+        const btn = document.getElementById('adminSubBtn_shop');
+        if (btn) btn.classList.add('active');
+        document.getElementById('adminSubTab_shop').classList.add('active');
+        loadAdminShopAllData();
+      } else if (subTabName === 'env' || subTabName === 'layout' || subTabName === 'bank') {
+        const btn = document.getElementById('adminSubBtn_env');
+        if (btn) btn.classList.add('active');
+        document.getElementById('adminSubTab_env').classList.add('active');
+        loadScheduleInline();
+        renderCategorySortList();
+        renderLayoutGridEditor();
+        populateCoinSettingsToUi(currentCoinSettings);
+      }
+    }
+
+    // ⭐ 學生端背景靜默狀態同步 (當老師清空點名或開放搶答時，學生端即時滅燈與同步狀態)
+    function pollStudentStatusSilent() {
+      const stuSection = document.getElementById('mainContent_student');
+      if (stuSection && stuSection.style.display !== 'none' && currentClass) {
+        const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+        google.script.run.withSuccessHandler(res => {
+          if (!res || !res.students) return;
+          classCache[currentClass] = res.students;
+          if (res.isQuizOpen !== undefined) {
+            isQuizOpen = !!res.isQuizOpen;
+            updateQuizButtonOpenVisual();
+          }
+
+          if (currentStudentObj) {
+            const student = res.students.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
+            if (student) {
+              updateTopButtonsState(student);
+              if (student.status1_attend) {
+                updateStudentStatusNoticeBoard();
+              } else {
+                // 若老師清空點名，簽到滅燈，學生看板自動隱藏！
+                const board = document.getElementById('studentCheckedNoticeBoard');
+                if (board) board.style.display = 'none';
+              }
+            }
+          }
+          renderGrid(res.students);
+        }).loadClassData(currentClass, weekNum);
+      }
+    }
+
+    // ⭐ 搶答按鈕與開關視覺同步
+    function updateQuizButtonOpenVisual() {
+      // 1. 教師端切換按鈕
+      const btnTeacherQuiz = document.getElementById('btnToggleQuizOpen');
+      if (btnTeacherQuiz) {
+        if (isQuizOpen) {
+          btnTeacherQuiz.style.background = '#10b981';
+          btnTeacherQuiz.style.boxShadow = '0 2px 6px rgba(16,185,129,0.3)';
+          btnTeacherQuiz.innerText = '🟢 搶答開放中 (點擊關閉)';
+        } else {
+          btnTeacherQuiz.style.background = '#e11d48';
+          btnTeacherQuiz.style.boxShadow = '0 2px 6px rgba(225,29,72,0.3)';
+          btnTeacherQuiz.innerText = '🔴 搶答未開放 (點擊開啟)';
+        }
+      }
+
+      // 2. 學生端按鈕
+      if (currentStudentObj) {
+        const list = classCache[currentClass] || [];
+        const student = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
+        if (student) updateTopButtonsState(student);
+      } else {
+        updateTopButtonsState(null);
+      }
+    }
+
+    function toggleQuizOpenState() {
+      const nextState = !isQuizOpen;
+      showToast("切換搶答狀態中...");
+      google.script.run.withSuccessHandler(res => {
+        if (res && res.success) {
+          isQuizOpen = res.isOpen;
+          updateQuizButtonOpenVisual();
+          showToast(res.message);
+        }
+      }).setTeacherQuizIsOpen(nextState);
+    }
+
+    // ⭐ 智慧金幣活動與加分懲罰規則設定 UI 函式
+    function populateCoinSettingsToUi(settings) {
+      if (!settings) return;
+      currentCoinSettings = settings;
+
+      const weekSel = document.getElementById('coinStartWeekSelect');
+      if (weekSel) {
+        weekSel.innerHTML = '';
+        for (let w = 1; w <= 20; w++) {
+          const opt = document.createElement('option');
+          opt.value = w;
+          opt.innerText = `第 ${w} 週起開始累積金幣`;
+          if (Number(settings.coinStartWeek) === w) opt.selected = true;
+          weekSel.appendChild(opt);
+        }
+      }
+
+      if (document.getElementById('quizPenaltyScoreInput')) {
+        document.getElementById('quizPenaltyScoreInput').value = settings.quizPenaltyScore !== undefined ? settings.quizPenaltyScore : 0.5;
+      }
+      if (document.getElementById('quizPenaltyCoinInput')) {
+        document.getElementById('quizPenaltyCoinInput').value = settings.quizPenaltyCoin !== undefined ? settings.quizPenaltyCoin : 0.5;
+      }
+      if (document.getElementById('coinAddCheckInInput')) {
+        document.getElementById('coinAddCheckInInput').value = settings.checkInCoin || 1;
+      }
+      if (document.getElementById('coinAddBookInput')) {
+        document.getElementById('coinAddBookInput').value = settings.bookCoin || 1;
+      }
+      if (document.getElementById('coinAddTypingInput')) {
+        document.getElementById('coinAddTypingInput').value = settings.typingCoin || 1;
+      }
+      if (document.getElementById('coinAddQuiz1Input')) {
+        document.getElementById('coinAddQuiz1Input').value = settings.quiz1Coin || 3;
+      }
+      if (document.getElementById('coinAddQuiz2Input')) {
+        document.getElementById('coinAddQuiz2Input').value = settings.quiz2Coin || 2;
+      }
+      if (document.getElementById('coinAddQuiz3Input')) {
+        document.getElementById('coinAddQuiz3Input').value = settings.quiz3Coin || 1;
+      }
+    }
+
+    function saveCoinRewardSettingsFromUi() {
+      const settings = {
+        coinStartWeek: Number(document.getElementById('coinStartWeekSelect').value) || 1,
+        quizPenaltyScore: Number(document.getElementById('quizPenaltyScoreInput').value) || 0.5,
+        quizPenaltyCoin: Number(document.getElementById('quizPenaltyCoinInput').value) || 0.5,
+        checkInCoin: Number(document.getElementById('coinAddCheckInInput').value) || 1,
+        bookCoin: Number(document.getElementById('coinAddBookInput').value) || 1,
+        typingCoin: Number(document.getElementById('coinAddTypingInput').value) || 1,
+        quiz1Coin: Number(document.getElementById('coinAddQuiz1Input').value) || 3,
+        quiz2Coin: Number(document.getElementById('coinAddQuiz2Input').value) || 2,
+        quiz3Coin: Number(document.getElementById('coinAddQuiz3Input').value) || 1,
+        quizOtherCoin: 1
+      };
+
+      showToast("正在儲存金幣活動與加分規則設定...");
+      google.script.run.withSuccessHandler(res => {
+        showToast(res.message);
+        currentCoinSettings = settings;
+        if (currentClass) loadAdminClassData();
+      }).saveCoinRewardSettings(settings);
+    }
+
+    // ⭐ 快速文字智慧拆解貼上功能 (零 Token 消耗)
+    function handleQuickProductPaste(rawText) {
+      if (!rawText) return;
+      const text = rawText.replace(/\r?\n/g, ' ');
+
+      // 1. 商品名稱
+      const mName = text.match(/商品名稱\s*[:：]\s*(.*?)(?=商品簡介|原價|促銷|庫存|$)/i);
+      if (mName && mName[1].trim()) {
+        document.getElementById('prodNameInput').value = mName[1].trim();
+      }
+
+      // 2. 商品簡介
+      const mDesc = text.match(/商品簡介\s*[:：]\s*(.*?)(?=原價|促銷|庫存|$)/i);
+      if (mDesc && mDesc[1].trim()) {
+        document.getElementById('prodDescInput').value = mDesc[1].trim();
+      }
+
+      // 3. 原價
+      const mPrice = text.match(/原價\s*[:：]\s*(.*?)(?=促銷|特價|標籤|庫存|$)/i);
+      if (mPrice && mPrice[1].trim()) {
+        const pNum = mPrice[1].trim().match(/(\d+(\.\d+)?)/);
+        if (pNum) document.getElementById('prodOrigPriceInput').value = pNum[1];
+      }
+
+      // 4. 促銷特價與標籤
+      const mDisc = text.match(/(促銷特價與標籤|促銷特價|促銷標籤|特價與標籤)\s*[:：]\s*(.*?)(?=庫存|$)/i);
+      if (mDisc && mDisc[2].trim()) {
+        const dStr = mDisc[2].trim();
+        if (dStr.indexOf('無折扣') !== -1 || dStr === '無' || dStr === '無特價') {
+          document.getElementById('prodIsDiscountCb').checked = false;
+          document.getElementById('discountFieldsRow').style.display = 'none';
+        } else {
+          document.getElementById('prodIsDiscountCb').checked = true;
+          document.getElementById('discountFieldsRow').style.display = 'flex';
+          const dNum = dStr.match(/(\d+(\.\d+)?)/);
+          if (dNum) document.getElementById('prodDiscPriceInput').value = dNum[1];
+          const tagMatch = dStr.match(/\[(.*?)\]|【(.*?)】/);
+          if (tagMatch) {
+            document.getElementById('prodDiscLabelInput').value = tagMatch[1] || tagMatch[2];
+          } else {
+            const cleanTag = dStr.replace(/(\d+(\.\d+)?)\s*點?/, '').replace(/特價|折/g, '').trim();
+            if (cleanTag) document.getElementById('prodDiscLabelInput').value = cleanTag;
+          }
+        }
+      }
+
+      // 5. 庫存
+      const mStock = text.match(/庫存\s*[:：]\s*(\d+)/i);
+      if (mStock && mStock[1].trim()) {
+        document.getElementById('prodStockInput').value = mStock[1].trim();
+      }
+
+      showToast("⚡ 已自動解析並填入各欄位！");
+    }
+
+    // ⭐ 快速切換商品公開/隱藏狀態
+    function toggleProductPublishedAdmin(productId) {
+      showToast("正在切換公開狀態...");
+      google.script.run.withSuccessHandler(res => {
+        showToast(res.message);
+        loadAdminProductsList();
+      }).toggleShopProductStatus(productId);
+    }
+
+    let parsedImportStudents = [];
+
+    function fillSampleImportData() {
+      const sample = 
+`301\t1\t王小明\ts11201\t數學小老師
+301\t2\t李大華\ts11202\t注意視力需坐前排
+301\t3\t張美美\ts11203\t
+301\t4\t陳建宇\ts11204\t上課容易分心
+301\t5\t林佳音\ts11205\t電腦能力優良`;
+
+      document.getElementById('importRawTextInput').value = sample;
+      document.getElementById('importDefaultClassInput').value = "301";
+      previewImportData();
+    }
+
+    function clearImportForm() {
+      document.getElementById('importRawTextInput').value = "";
+      document.getElementById('importPreviewArea').style.display = 'none';
+      document.getElementById('importStatusText').textContent = "";
+      parsedImportStudents = [];
+    }
+
+    function previewImportData() {
+      const rawText = document.getElementById('importRawTextInput').value.trim();
+      const defaultCls = document.getElementById('importDefaultClassInput').value.trim();
+
+      if (!rawText) {
+        showToast("⚠️ 請先貼上或輸入名冊內容！");
+        return;
+      }
+
+      parsedImportStudents = [];
+      const lines = rawText.split(/\r?\n/);
+      const detectedClasses = {};
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        let cols = line.split(/\t|,/);
+        if (cols.length === 1 && line.indexOf(" ") !== -1) {
+          cols = line.split(/\s+/);
+        }
+
+        let cls = "", seat = "", name = "", userCode = "", note = "";
+
+        if (cols.length >= 5) {
+          cls = String(cols[0] || '').trim();
+          seat = cleanNum(cols[1]);
+          name = String(cols[2] || '').trim();
+          userCode = String(cols[3] || '').trim();
+          note = String(cols[4] || '').trim();
+        } else if (cols.length === 4) {
+          if (cleanNum(cols[0]) && !cols[0].match(/^[1-9][0-9]{2,}$/)) {
+            cls = defaultCls;
+            seat = cleanNum(cols[0]);
+            name = String(cols[1] || '').trim();
+            userCode = String(cols[2] || '').trim();
+            note = String(cols[3] || '').trim();
+          } else {
+            cls = String(cols[0] || '').trim();
+            seat = cleanNum(cols[1]);
+            name = String(cols[2] || '').trim();
+            userCode = String(cols[3] || '').trim();
+          }
+        } else if (cols.length === 3) {
+          if (cols[0].length >= 3 && cleanNum(cols[1])) {
+            cls = String(cols[0] || '').trim();
+            seat = cleanNum(cols[1]);
+            name = String(cols[2] || '').trim();
+          } else {
+            cls = defaultCls;
+            seat = cleanNum(cols[0]);
+            name = String(cols[1] || '').trim();
+            userCode = String(cols[2] || '').trim();
+          }
+        } else if (cols.length === 2) {
+          cls = defaultCls;
+          seat = cleanNum(cols[0]);
+          name = String(cols[1] || '').trim();
+        }
+
+        if (seat === "座號" || name === "姓名" || cls === "班級") continue;
+
+        if (cls && seat && name) {
+          parsedImportStudents.push({
+            className: cls,
+            seatNo: Number(seat),
+            name: name,
+            userCode: userCode,
+            note: note
+          });
+          detectedClasses[cls] = true;
+        }
+      }
+
+      if (parsedImportStudents.length === 0) {
+        showToast("⚠️ 無法解析出學生資料！請確認格式是否為：班級 座號 姓名 帳號 備註");
+        return;
+      }
+
+      const tbody = document.getElementById('importPreviewTbody');
+      tbody.innerHTML = "";
+      parsedImportStudents.forEach((st, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="padding:6px; border:1px solid #cbd5e1;">${idx + 1}</td>
+          <td style="padding:6px; border:1px solid #cbd5e1;"><b>${st.className}</b></td>
+          <td style="padding:6px; border:1px solid #cbd5e1;">${st.seatNo}</td>
+          <td style="padding:6px; border:1px solid #cbd5e1; font-weight:bold;">${escapeHtml(st.name)}</td>
+          <td style="padding:6px; border:1px solid #cbd5e1;"><code>${escapeHtml(st.userCode)}</code></td>
+          <td style="padding:6px; border:1px solid #cbd5e1; color:${st.note ? '#b45309' : '#94a3b8'};">${st.note ? '📌 ' + escapeHtml(st.note) : '-'}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const classListStr = Object.keys(detectedClasses).join(", ");
+      document.getElementById('importPreviewSummary').textContent = `✅ 成功解析出 ${parsedImportStudents.length} 筆學生資料 (涵蓋班級: ${classListStr})`;
+      document.getElementById('importPreviewArea').style.display = 'block';
+      showToast(`已成功解析 ${parsedImportStudents.length} 筆名單，請檢視預覽！`);
+    }
+
+    function executeBatchImport() {
+      const rawText = document.getElementById('importRawTextInput').value.trim();
+      const defaultCls = document.getElementById('importDefaultClassInput').value.trim();
+      const isOverwrite = document.querySelector('input[name="importModeRadio"]:checked').value === 'overwrite';
+
+      if (!rawText) {
+        showToast("⚠️ 請先貼上或輸入名冊內容！");
+        return;
+      }
+
+      const btn = document.getElementById('btnExecuteImport');
+      const statusText = document.getElementById('importStatusText');
+      btn.disabled = true;
+      btn.textContent = "⏳ 正在建立試算表分頁與座位配置...";
+      statusText.textContent = "正在同步學生總名冊與各班第 1~20 週試算表，請稍候...";
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.textContent = "🚀 2. 確認執行匯入並建立試算表架構";
+          statusText.textContent = "";
+          showToast(res.message);
+
+          window.onload();
+          switchAdminSubTab('seat');
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.textContent = "🚀 2. 確認執行匯入並建立試算表架構";
+          statusText.textContent = "";
+          showToast("匯入失敗: " + err.message);
+        })
+        .batchImportClassStudents(rawText, defaultCls, isOverwrite);
+    }
+
+    function cleanNum(val) {
+      if (!val) return '';
+      const num = String(val).replace(/[^0-9]/g, '');
+      return num ? String(parseInt(num, 10)) : String(val).trim();
+    }
+
+    function escapeHtml(text) {
+      if (!text) return "";
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function switchFourInlineTab(tabName) {
+      document.querySelectorAll('.four-inline-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.four-inline-content').forEach(c => c.classList.remove('active'));
+
+      if (tabName === 'termReport') {
+        document.getElementById('fourBtn_termReport').classList.add('active');
+        document.getElementById('fourTab_termReport').classList.add('active');
+        initTermReportInlineSelect();
+      } else if (tabName === 'typingStats') {
+        document.getElementById('fourBtn_typingStats').classList.add('active');
+        document.getElementById('fourTab_typingStats').classList.add('active');
+        loadTypingStatsInline();
+      } else if (tabName === 'optionsConfig') {
+        document.getElementById('fourBtn_optionsConfig').classList.add('active');
+        document.getElementById('fourTab_optionsConfig').classList.add('active');
+      } else if (tabName === 'typingRules') {
+        document.getElementById('fourBtn_typingRules').classList.add('active');
+        document.getElementById('fourTab_typingRules').classList.add('active');
+      } else if (tabName === 'quizRules') {
+        document.getElementById('fourBtn_quizRules').classList.add('active');
+        document.getElementById('fourTab_quizRules').classList.add('active');
+      }
+    }
+
+    function loadQuizRankBoard() {
+      const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+      google.script.run.withSuccessHandler(renderQuizRankBoardKahoot).getQuizRankList(currentClass, weekNum);
+    }
+
+    function renderQuizRankBoardKahoot(list) {
+      const board = document.getElementById('quizRankBoard');
+      const container = document.getElementById('kahootPillContainer');
+      const studentContainer = document.getElementById('studentKahootContainer');
+
+      if (!list || list.length === 0) {
+        if (board) board.style.display = 'none';
+        return;
+      }
+
+      if (board) board.style.display = 'block';
+
+      if (container) {
+        container.innerHTML = '';
+        list.forEach((item, idx) => {
+          let rank = idx + 1;
+          let rankClass = rank === 1 ? 'rank-1' : (rank === 2 ? 'rank-2' : (rank === 3 ? 'rank-3' : ''));
+          let pill = document.createElement('div');
+          pill.className = `kahoot-card-pill ${rankClass}`;
+          pill.innerHTML = `
+            <div class="pill-rank-title">👑 第 ${rank} 名</div>
+            <div class="pill-student-name">${item.seat}號 ${item.name}</div>
+          `;
+          container.appendChild(pill);
+        });
+      }
+
+      if (studentContainer) {
+        studentContainer.innerHTML = '';
+        list.forEach((item, idx) => {
+          let rank = idx + 1;
+          let rankClass = rank === 1 ? 'rank-1' : (rank === 2 ? 'rank-2' : (rank === 3 ? 'rank-3' : ''));
+          let pill = document.createElement('div');
+          pill.className = `kahoot-card-pill ${rankClass}`;
+          pill.innerHTML = `
+            <div class="pill-rank-title">👑 第 ${rank} 名</div>
+            <div class="pill-student-name">${item.seat}號 ${item.name}</div>
+          `;
+          studentContainer.appendChild(pill);
+        });
+      }
+    }
+
+    function autoApplyQuizBonusBatch() {
+      const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+      showToast("正在自動依設定批次發放搶答加分中...");
+
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        loadAdminClassData();
+      }).autoBatchApplyQuizScores(currentClass, weekNum);
+    }
+
+    function renderLayoutGridEditor() {
+      const table = document.getElementById('layoutGridTable');
+      table.innerHTML = '';
+      if (!seatLayoutMap || seatLayoutMap.length === 0) return;
+
+      seatLayoutMap.forEach((row, rIdx) => {
+        let tr = document.createElement('tr');
+        row.forEach((cell, cIdx) => {
+          let td = document.createElement('td');
+          td.innerHTML = `<input type="text" value="${cell}" data-r="${rIdx}" data-c="${cIdx}" style="width:100%; text-align:center; padding:4px; font-weight:bold;">`;
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+    }
+
+    function saveLayoutGridData() {
+      const inputs = document.querySelectorAll('#layoutGridTable input');
+      let newLayout = JSON.parse(JSON.stringify(seatLayoutMap));
+
+      inputs.forEach(input => {
+        let r = input.getAttribute('data-r');
+        let c = input.getAttribute('data-c');
+        let val = input.value.trim();
+        newLayout[r][c] = (val === 'AISLE' || val === 'NOTE_BOX_START' || val === 'NOTE_BOX_SKIP') ? val : (Number(val) || 'AISLE');
+      });
+
+      showToast("正在儲存教室格局中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        seatLayoutMap = newLayout;
+        loadAdminClassData();
+      }).saveCustomLayout(newLayout);
+    }
+
+    function loadScheduleInline() {
+      google.script.run.withSuccessHandler(renderScheduleTableInline).getTeacherSchedule();
+    }
+
+    function renderScheduleTableInline(data) {
+      const table = document.getElementById('scheduleTableInline');
+      table.innerHTML = '';
+      if (!data || data.length === 0) return;
+
+      data.forEach((row, rIdx) => {
+        let tr = document.createElement('tr');
+        row.forEach((cell, cIdx) => {
+          if (rIdx === 0) {
+            let th = document.createElement('th');
+            th.innerText = cell;
+            tr.appendChild(th);
+          } else {
+            let td = document.createElement('td');
+            if (cIdx === 0) {
+              td.innerText = cell;
+              td.style.fontWeight = 'bold';
+              td.style.background = '#f8f9fa';
+            } else {
+              td.innerHTML = `<input type="text" value="${cell || ''}" data-row="${rIdx}" data-col="${cIdx}">`;
+            }
+            tr.appendChild(td);
+          }
+        });
+        table.appendChild(tr);
+      });
+    }
+
+    function saveScheduleDataInline() {
+      const inputs = document.querySelectorAll('#scheduleTableInline input');
+      google.script.run.withSuccessHandler(data => {
+        let matrix = data;
+        inputs.forEach(input => {
+          let r = input.getAttribute('data-row');
+          let c = input.getAttribute('data-col');
+          matrix[r][c] = input.value.trim();
+        });
+
+        google.script.run.withSuccessHandler(showToast).saveTeacherSchedule(matrix);
+      }).getTeacherSchedule();
+    }
+
+    function resetScheduleDataInline() {
+      if (!confirm("確定要將課表重置為全空白嗎？")) return;
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        loadScheduleInline();
+      }).resetTeacherSchedule();
+    }
+
+    function renderScoreOptionList() {
+      const container = document.getElementById('scoreOptionList');
+      if (!container) return;
+      container.innerHTML = '';
+
+      buttonOptions.forEach((opt, idx) => {
+        let row = document.createElement('div');
+        row.className = 'score-option-row';
+        row.style.cssText = "display:flex; gap:8px; margin-bottom:8px; align-items:center;";
+        row.innerHTML = `
+          <input type="text" value="${opt.icon || ''}" style="width:35px; text-align:center; padding:4px;" class="opt-icon">
+          <input type="text" value="${opt.label || ''}" style="width:110px; padding:4px;" class="opt-label">
+          <input type="text" value="${opt.tag || ''}" style="width:40px; text-align:center; padding:4px;" class="opt-tag">
+          <input type="number" step="0.01" value="${opt.score}" style="width:70px; text-align:center; padding:4px;" class="opt-score"> 分
+          <button style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer;" onclick="deleteScoreOptionRow(${idx})">🗑️ 刪除</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function addScoreOptionRow() {
+      buttonOptions.push({ icon: "🌟", label: "新獎懲", tag: "新", score: 1 });
+      renderScoreOptionList();
+    }
+
+    function deleteScoreOptionRow(idx) {
+      buttonOptions.splice(idx, 1);
+      renderScoreOptionList();
+    }
+
+    function saveScoreConfigData() {
+      const rows = document.querySelectorAll('.score-option-row');
+      let newOptions = [];
+
+      rows.forEach(row => {
+        let icon = row.querySelector('.opt-icon').value.trim();
+        let label = row.querySelector('.opt-label').value.trim();
+        let tag = row.querySelector('.opt-tag').value.trim();
+        let score = Number(row.querySelector('.opt-score').value);
+
+        if (label) {
+          newOptions.push({ icon: icon, label: label, tag: tag, score: score });
+        }
+      });
+
+      showToast("正在儲存選項設定中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        buttonOptions = newOptions;
+      }).saveScoreButtonOptions(newOptions);
+    }
+
+    function openUploadInline() {
+      const card = document.getElementById('inlineUploadCard');
+      card.style.display = card.style.display === 'none' ? 'block' : 'none';
+      const select = document.getElementById('uploadStudentSelect');
+      select.innerHTML = '<option value="">⏳ 載入中...</option>';
+      
+      const list = globalStudentsMap[currentClass] || [];
+      select.innerHTML = '<option value="">-- 請選擇您的座號與姓名 --</option>';
+      list.forEach(s => {
+        let opt = document.createElement('option');
+        opt.value = JSON.stringify(s);
+        opt.innerText = `${s.seatNo}號 - ${s.name}`;
+        select.appendChild(opt);
+      });
+    }
+    function closeUploadInline() { document.getElementById('inlineUploadCard').style.display = 'none'; }
+
+    function openHelpInline() {
+      const card = document.getElementById('inlineHelpCard');
+      card.style.display = card.style.display === 'none' ? 'block' : 'none';
+    }
+    function closeHelpInline() { document.getElementById('inlineHelpCard').style.display = 'none'; }
+
+    function closeQuizRankInline() {
+      document.getElementById('inlineQuizRankCard').style.display = 'none';
+    }
+
+    function loadSheetQuestions() {
+      google.script.run.withSuccessHandler(levels => {
+        gameRawQuestions = levels;
+        rebuildStudentCategorySelect();
+      }).getGameQuestionsFromSheet();
+    }
+
+    function rebuildStudentCategorySelect() {
+      const catSelect = document.getElementById('gameCategorySelect');
+      catSelect.innerHTML = '<option value="ALL">全部混合題型</option>';
+      
+      gameRawQuestions.forEach(lvl => {
+        let opt = document.createElement('option');
+        opt.value = lvl.name;
+        opt.innerText = `📁 ${lvl.name} (${lvl.items.length} 題)`;
+        catSelect.appendChild(opt);
+      });
+
+      if (currentLockConfig) applyTeacherLockSettingsToStudent(currentLockConfig);
+    }
+
+    function populateClassSelect(classList) {
+      const select = document.getElementById('classSelect');
+      select.innerHTML = '';
+      classList.forEach(cls => {
+        let opt = document.createElement('option');
+        opt.value = cls; opt.innerText = cls;
+        select.appendChild(opt);
+      });
+      switchStudentClass();
+    }
+
+    function switchStudentClass() {
+      currentClass = document.getElementById('classSelect').value;
+      if (!currentClass) return;
+
+      const selfSelect = document.getElementById('studentSelfSelect');
+      const list = globalStudentsMap[currentClass] || [];
+
+      selfSelect.innerHTML = '<option value="">-- 請選擇您的座號與姓名 --</option>';
+      list.forEach(s => {
+        let opt = document.createElement('option');
+        opt.value = JSON.stringify(s);
+        opt.innerText = `${s.seatNo}號 - ${s.name}`;
+        selfSelect.appendChild(opt);
+      });
+      onStudentSelectChange();
+    }
+
+    function updateTopButtonsState(student) {
+      const btnCheckIn = document.getElementById('btnCheckIn');
+      const btnBringBook = document.getElementById('btnBringBook');
+      const btnQuiz = document.getElementById('btnQuizTask');
+      if (!btnCheckIn || !btnBringBook || !btnQuiz) return;
+
+      if (!student) {
+        btnCheckIn.className = 'btn-checkin-default';
+        btnCheckIn.innerText = '簽到';
+        btnBringBook.className = 'btn-book-default';
+        btnBringBook.innerText = '帶課本';
+        if (!isQuizOpen) {
+          btnQuiz.className = 'btn-quiz-locked';
+          btnQuiz.innerText = '搶答 (未開放)';
+          btnQuiz.title = '老師尚未開放搶答活動';
+        } else {
+          btnQuiz.className = 'btn-quiz-default';
+          btnQuiz.innerText = '搶答';
+          btnQuiz.title = '點擊進行搶答';
+        }
+        return;
+      }
+
+      if (student.status1_attend) {
+        btnCheckIn.className = 'btn-checkin-done';
+        btnCheckIn.innerText = '已簽到 ✓';
+      } else {
+        btnCheckIn.className = 'btn-checkin-default';
+        btnCheckIn.innerText = '簽到';
+      }
+
+      if (student.status_book) {
+        btnBringBook.className = 'btn-book-done';
+        btnBringBook.innerText = '已帶課本 ✓';
+      } else {
+        btnBringBook.className = 'btn-book-default';
+        btnBringBook.innerText = '帶課本';
+      }
+
+      if (student.status3_quiz) {
+        btnQuiz.className = 'btn-quiz-done';
+        btnQuiz.innerText = '已搶答 ✓';
+        btnQuiz.title = '您已完成搶答，若重複點擊順序將往後移';
+      } else if (!isQuizOpen) {
+        btnQuiz.className = 'btn-quiz-locked';
+        btnQuiz.innerText = '搶答 (未開放)';
+        btnQuiz.title = '老師尚未開放搶答活動';
+      } else {
+        btnQuiz.className = 'btn-quiz-default';
+        btnQuiz.innerText = '搶答';
+        btnQuiz.title = '點擊進行搶答';
+      }
+    }
+
+    function onStudentSelectChange() {
+      const selfSelect = document.getElementById('studentSelfSelect');
+      const startBtn = document.getElementById('gameStartBtn');
+
+      if (selfSelect.value) {
+        currentStudentObj = JSON.parse(selfSelect.value);
+        document.getElementById('gameWelcomeBanner').innerText = `👋 歡迎【${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}】挑戰！`;
+        document.getElementById('gameZhuyin').innerText = "準備好了嗎？請點擊下方【立馬挑戰】！";
+        
+        startBtn.style.background = "linear-gradient(135deg, #10b981, #059669)";
+        startBtn.style.color = "white";
+        startBtn.style.cursor = "pointer";
+
+        updateStudentStatusNoticeBoard();
+      } else {
+        currentStudentObj = null;
+        document.getElementById('gameWelcomeBanner').innerText = "👋 請先於上方選擇【班級】與【座號姓名】";
+        document.getElementById('gameZhuyin').innerText = "請先於上方選擇學生座號";
+        document.getElementById('studentCheckedNoticeBoard').style.display = 'none';
+        
+        startBtn.style.background = "#cbd5e1";
+        startBtn.style.color = "#64748b";
+
+        updateTopButtonsState(null);
+      }
+    }
+
+    // ⭐ 學生簽到完畢看板更新（包含本週得分 + 加大學期目前總分）
+    function updateStudentStatusNoticeBoard() {
+      if (!currentStudentObj) return;
+      const list = classCache[currentClass] || [];
+      const student = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
+      
+      const board = document.getElementById('studentCheckedNoticeBoard');
+      board.style.display = 'flex';
+
+      document.getElementById('checkedStudentWelcomeText').innerText = `已完成點名簽到：【${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}】`;
+      document.getElementById('checkedStudentAccountText').innerText = `校務帳號：${currentStudentObj.userCode || '已校園登入'}`;
+      
+      if (student) {
+        document.getElementById('studentCurrentScoreNum').innerText = (student.score >= 0 ? '+' : '') + student.score;
+        document.getElementById('studentTotalScoreNum').innerText = student.totalScore || 0; // 學期總成績 (只增不減)
+        const availCoins = student.coins !== undefined ? student.coins : (student.totalScore || 0);
+        if (document.getElementById('studentCoinsNum')) {
+          document.getElementById('studentCoinsNum').innerText = availCoins; // 智慧金幣 (可用於商城換禮物)
+        }
+        if (document.getElementById('studentShopCoinsBadge')) {
+          document.getElementById('studentShopCoinsBadge').innerText = availCoins;
+        }
+        document.getElementById('studentMyBadgeTyping').className = student.status2_typing ? 'dot-badge active-typing' : 'dot-badge';
+        document.getElementById('studentMyBadgeQuiz').className = student.status3_quiz ? 'dot-badge active-quiz' : 'dot-badge';
+        document.getElementById('studentMyBadgeWork').className = student.status4_work ? 'dot-badge active-work' : 'dot-badge';
+        updateTopButtonsState(student);
+      } else {
+        updateTopButtonsState(null);
+      }
+    }
+
+    function handleStartBtnClick() {
+      if (!currentStudentObj) {
+        alert("請先於上方選單選擇您的【班級】與【座號姓名】！");
+        document.getElementById('studentSelfSelect').focus();
+        return;
+      }
+      startInPageGame();
+    }
+
+    // ⭐ 學生簽到（預設灰色，完成後加分並變綠色）
+    function doSelfCheckIn() {
+      const select = document.getElementById('studentSelfSelect');
+      if (!select.value) return alert("請先選擇您的座號與姓名！");
+
+      const std = JSON.parse(select.value);
+      showToast("正在簽到加分中...");
+      google.script.run.withSuccessHandler(res => {
+        showToast(res.message);
+        const list = classCache[currentClass] || [];
+        const student = list.find(s => Number(s.studentNo) === Number(std.seatNo));
+        if (student) {
+          student.status1_attend = true;
+          if (res.scoreInfo) {
+            student.score = res.scoreInfo.weeklyScore;
+            student.totalScore = res.scoreInfo.totalScore;
+          }
+          updateStudentStatusNoticeBoard();
+          renderGrid(list);
+        }
+        loadAdminClassDataSilent();
+      }).studentCheckIn(currentClass, std.seatNo, std.name);
+    }
+
+    // ⭐ 帶課本加分（預設灰色，完成後加分並變藍色）
+    function doBringBook() {
+      const select = document.getElementById('studentSelfSelect');
+      if (!select.value) return alert("請先選擇您的座號與姓名！");
+
+      const std = JSON.parse(select.value);
+      showToast("正在登記帶課本加分中...");
+      google.script.run.withSuccessHandler(res => {
+        showToast(res.message);
+        const list = classCache[currentClass] || [];
+        const student = list.find(s => Number(s.studentNo) === Number(std.seatNo));
+        if (student) {
+          if (res.success) {
+            student.status_book = true;
+          }
+          if (res.scoreInfo) {
+            student.score = res.scoreInfo.weeklyScore;
+            student.totalScore = res.scoreInfo.totalScore;
+          }
+          updateStudentStatusNoticeBoard();
+          renderGrid(list);
+        }
+        loadAdminClassDataSilent();
+      }).studentBringBook(currentClass, std.seatNo, std.name);
+    }
+
+    // ⭐ 搶答任務
+    function doQuizTask() {
+      const select = document.getElementById('studentSelfSelect');
+      if (!select.value) return alert("請先選擇您的座號與姓名才能進行搶答！");
+
+      if (!isQuizOpen) {
+        return alert("⚠️ 老師尚未開放課堂搶答活動！請稍候宣布開放。");
+      }
+
+      const std = JSON.parse(select.value);
+      showToast("正在送出搶答...");
+      google.script.run.withSuccessHandler(res => {
+        if (res.isLocked) {
+          alert(res.message);
+          return;
+        }
+        if (res.isViolation) {
+          alert(res.message);
+        } else {
+          showToast(res.message);
+        }
+
+        document.getElementById('inlineQuizRankCard').style.display = 'block';
+        const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+        google.script.run.withSuccessHandler(renderQuizRankBoardKahoot).getQuizRankList(currentClass, weekNum);
+        const list = classCache[currentClass] || [];
+        const student = list.find(s => Number(s.studentNo) === Number(std.seatNo));
+        if (student) {
+          if (res.success) {
+            student.status3_quiz = true;
+          }
+          if (res.scoreInfo) {
+            student.score = res.scoreInfo.weeklyScore;
+            student.totalScore = res.scoreInfo.totalScore;
+            if (res.scoreInfo.coins !== undefined) student.coins = res.scoreInfo.coins;
+          }
+          updateStudentStatusNoticeBoard();
+          renderGrid(list);
+        }
+        loadAdminClassDataSilent();
+      }).studentQuizTask(currentClass, std.seatNo, std.name);
+    }
+
+    function clearCurrentClassCheckIn() {
+      if (!confirm(`確定要清空 ${currentClass} 班本堂課的所有點名與搶答紀錄嗎？`)) return;
+      const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+      
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        loadAdminClassData();
+      }).clearClassCheckInRecords(currentClass, weekNum);
+    }
+
+    function requestTeacherAccess() {
+      if (isTeacherUnlocked) {
+        switchMainTab('admin');
+      } else {
+        openModalById('passwordModal');
+        document.getElementById('teacherPwdInput').focus();
+      }
+    }
+
+    function checkTeacherPassword() {
+      const pwd = document.getElementById('teacherPwdInput').value;
+      if (!pwd) return alert("請輸入密碼！");
+
+      google.script.run.withSuccessHandler(isValid => {
+        if (isValid) {
+          isTeacherUnlocked = true;
+          sessionStorage.setItem('TEACHER_ADMIN_UNLOCKED', 'TRUE');
+          closePasswordModal();
+          switchMainTab('admin');
+          loadAdminClassData();
+        } else {
+          alert("❌ 密碼錯誤，請重新輸入！");
+        }
+      }).verifyTeacherPassword(pwd);
+    }
+
+    function lockTeacherAdmin() {
+      sessionStorage.removeItem('TEACHER_ADMIN_UNLOCKED');
+      isTeacherUnlocked = false;
+      switchMainTab('student');
+      showToast("🔒 教師端已成功鎖定！");
+    }
+
+    function closePasswordModal() {
+      closeModalById('passwordModal');
+      document.getElementById('teacherPwdInput').value = '';
+    }
+
+    function openModalById(id) {
+      const elem = document.getElementById(id);
+      if (elem) elem.classList.add('show');
+    }
+
+    function closeModalById(id) {
+      const elem = document.getElementById(id);
+      if (elem) elem.classList.remove('show');
+    }
+
+    function setupGameInputListeners() {
+      const gInput = document.getElementById('gameInput');
+      gInput.addEventListener('compositionstart', () => { gameIsComposing = true; });
+      gInput.addEventListener('compositionend', () => { gameIsComposing = false; checkInPageAnswer(false); });
+      gInput.addEventListener('keydown', (e) => {
+        if (!gameIsPlaying) return;
+        if (e.key === 'Enter') {
+          checkInPageAnswer(true);
+        }
+      });
+    }
+
+    function startInPageGame() {
+      if (!currentStudentObj) return alert("請先於上方選擇您的【座號與姓名】！");
+
+      gameScore = 0; gameCorrect = 0; gameStreak = 0;
+      maxStateReached = "正常狀態";
+      gameTimeLeft = parseInt(document.getElementById('gameTimeSelect').value, 10);
+      gameIsPlaying = true;
+
+      document.getElementById('gameScore').innerText = "0";
+      document.getElementById('gameStreakNum').innerText = "0";
+      document.getElementById('gameTimer').innerText = gameTimeLeft + "s";
+      document.getElementById('gameStartBtn').style.display = 'none';
+      
+      const gInput = document.getElementById('gameInput');
+      gInput.disabled = false; gInput.value = ''; gInput.focus();
+
+      updateTypingStateVisual();
+      nextInPageWord();
+
+      if (gameTimerInterval) clearInterval(gameTimerInterval);
+      gameTimerInterval = setInterval(() => {
+        gameTimeLeft--;
+        document.getElementById('gameTimer').innerText = gameTimeLeft + 's';
+        if (gameTimeLeft <= 0) endInPageGame();
+      }, 1000);
+    }
+
+    function nextInPageWord() {
+      const catVal = document.getElementById('gameCategorySelect').value;
+      let pool = [];
+
+      gameRawQuestions.forEach(lvl => {
+        if (catVal === 'ALL' || lvl.name === catVal) {
+          lvl.items.forEach(it => pool.push(it));
+        }
+      });
+
+      if (pool.length === 0) return alert("該分類目前無題目！");
+
+      gameCurrentItem = pool[Math.floor(Math.random() * pool.length)];
+      document.getElementById('gameWord').innerText = gameCurrentItem.word;
+      document.getElementById('gameZhuyin').innerText = gameCurrentItem.zhuyin;
+      document.getElementById('gameInput').value = '';
+    }
+
+    // ⭐ 答題邏輯重構：若輸入錯誤，按 Enter 亦換下一題（重置連擊數、不加分）
+    function checkInPageAnswer(isEnter = false) {
+      if (!gameIsPlaying || gameIsComposing) return;
+      const gInput = document.getElementById('gameInput');
+      const val = gInput.value.trim();
+
+      if (!val) return;
+
+      if (val === gameCurrentItem.word) {
+        // 答對處理
+        gameCorrect++;
+        gameStreak++;
+
+        let mult = 1.0;
+        let feverTh = currentFeverRules ? currentFeverRules.thresholds : [{streakMin:0, multiplier:1.0},{streakMin:10, multiplier:1.5},{streakMin:25, multiplier:2.0}];
+        
+        let currentState = "正常狀態";
+        if (gameStreak >= feverTh[2].streakMin) {
+          currentState = "無敵狀態";
+          mult = feverTh[2].multiplier;
+          maxStateReached = "無敵狀態";
+        } else if (gameStreak >= feverTh[1].streakMin) {
+          currentState = "狂熱狀態";
+          mult = feverTh[1].multiplier;
+          if (maxStateReached !== "無敵狀態") maxStateReached = "狂熱狀態";
+        }
+
+        let addPoints = Math.round(10 * mult);
+        gameScore += addPoints;
+
+        document.getElementById('gameScore').innerText = gameScore;
+        document.getElementById('gameStreakNum').innerText = gameStreak;
+
+        updateTypingStateVisual(currentState);
+        nextInPageWord();
+      } else if (isEnter) {
+        // ⭐ 輸入錯誤按 Enter：重置連擊、閃紅提示，直接更換下一題！
+        gameStreak = 0;
+        document.getElementById('gameStreakNum').innerText = "0";
+        updateTypingStateVisual("正常狀態");
+
+        gInput.classList.add('input-wrong');
+        setTimeout(() => { gInput.classList.remove('input-wrong'); }, 300);
+
+        nextInPageWord();
+      }
+    }
+
+    function updateTypingStateVisual(state) {
+      const box = document.getElementById('typingGameBox');
+      const banner = document.getElementById('gameWelcomeBanner');
+      box.className = 'typing-card-inline';
+
+      if (state === "無敵狀態") {
+        box.classList.add('state-invincible');
+        banner.style.background = "#e11d48";
+        banner.style.color = "#ffffff";
+        banner.innerText = `⚡⚡ 無敵狀態！連續答對 ${gameStreak} 題！得分 2.0 倍超絕加成！ ⚡⚡`;
+      } else if (state === "狂熱狀態") {
+        box.classList.add('state-fever');
+        banner.style.background = "#f97316";
+        banner.style.color = "#ffffff";
+        banner.innerText = `🔥🔥 狂熱狀態！連續答對 ${gameStreak} 題！得分 1.5 倍加成！ 🔥🔥`;
+      } else {
+        banner.style.background = "#e0e7ff";
+        banner.style.color = "#3730a3";
+        banner.innerText = currentStudentObj ? `👋 歡迎【${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}】挑戰！` : `👋 請先於上方選擇【班級】與【座號姓名】`;
+      }
+    }
+
+    // ⭐ 測驗結束：帶入簽到防呆判定
+    function endInPageGame() {
+      clearInterval(gameTimerInterval);
+      gameIsPlaying = false;
+      document.getElementById('gameInput').disabled = true;
+
+      document.getElementById('gameWord').innerText = `🎉 測驗結束！總得分：${gameScore} 分`;
+      document.getElementById('gameZhuyin').innerText = `答對 ${gameCorrect} 題！最高狀態：${maxStateReached}`;
+      document.getElementById('gameUploadStatus').innerText = "⏳ 正在同步更新平時成績與狀態...";
+
+      let timeMinutes = parseInt(document.getElementById('gameTimeSelect').value, 10) / 60;
+      let wpm = Math.round(gameCorrect / timeMinutes);
+      let catName = document.getElementById('gameCategorySelect').value;
+
+      // 檢查學生是否已簽到
+      const list = classCache[currentClass] || [];
+      const student = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
+      const hasCheckedIn = student ? !!student.status1_attend : false;
+
+      google.script.run.withSuccessHandler(msg => {
+        document.getElementById('gameUploadStatus').innerText = msg;
+        updateStudentStatusNoticeBoard();
+        loadAdminClassDataSilent();
+      }).saveTypingScore(currentClass, currentStudentObj.seatNo, currentStudentObj.name, catName, gameScore, wpm, 100, maxStateReached, hasCheckedIn);
+
+      document.getElementById('gameStartBtn').style.display = 'inline-block';
+      document.getElementById('gameStartBtn').innerText = `🚀 立馬挑戰`;
+      updateTypingStateVisual("正常狀態");
+    }
+
+    function switchMainTab(tabName) {
+      const stuContent = document.getElementById('mainContent_student');
+      const teacherContent = document.getElementById('mainContent_teacher');
+      const btnStu = document.getElementById('mainTabBtn_student');
+      const btnTeacher = document.getElementById('mainTabBtn_teacher');
+
+      if (tabName === 'student' || tabName === 'attend') {
+        if (stuContent) stuContent.style.display = 'block';
+        if (teacherContent) teacherContent.style.display = 'none';
+        if (btnStu) btnStu.className = 'main-tab-btn active-student';
+        if (btnTeacher) btnTeacher.className = 'main-tab-btn';
+      } else {
+        if (stuContent) stuContent.style.display = 'none';
+        if (teacherContent) teacherContent.style.display = 'block';
+        if (btnStu) btnStu.className = 'main-tab-btn';
+        if (btnTeacher) btnTeacher.className = 'main-tab-btn active-teacher';
+        loadAdminClassData();
+      }
+    }
+
+    function switchStudentSubTab(subTabName) {
+      document.querySelectorAll('.student-subtab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.student-subtab-content').forEach(c => c.classList.remove('active'));
+
+      if (subTabName === 'attend') {
+        const btn = document.getElementById('stuSubBtn_attend');
+        const content = document.getElementById('stuSubContent_attend');
+        if (btn) btn.classList.add('active');
+        if (content) content.classList.add('active');
+      } else if (subTabName === 'submit') {
+        const btn = document.getElementById('stuSubBtn_submit');
+        const content = document.getElementById('stuSubContent_submit');
+        if (btn) btn.classList.add('active');
+        if (content) content.classList.add('active');
+      } else if (subTabName === 'shop') {
+        const btn = document.getElementById('stuSubBtn_shop');
+        const content = document.getElementById('stuSubContent_shop');
+        if (btn) btn.classList.add('active');
+        if (content) content.classList.add('active');
+        loadShopDataForStudent();
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 3500);
+    }
+
+    function loadAdminClassData() {
+      currentClass = document.getElementById('classSelect').value;
+      const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+      if (!currentClass) return;
+
+      document.getElementById('classroomContainer').innerHTML = '<div style="color:#666; font-size:14px; font-weight:bold; padding:12px;">⏳ 正在即時同步座位狀態與燈號中...</div>';
+
+      google.script.run.withSuccessHandler(data => {
+        classCache[currentClass] = data.students || [];
+        if (data.layout) seatLayoutMap = data.layout;
+        renderGrid(data.students || []);
+        loadQuizRankBoard();
+      }).getClassData(currentClass, weekNum);
+    }
+
+    function loadAdminClassDataSilent() {
+      if (!currentClass) return;
+      const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+      google.script.run.withSuccessHandler(data => {
+        classCache[currentClass] = data.students || [];
+        if (data.layout) seatLayoutMap = data.layout;
+        renderGrid(data.students || []);
+        loadQuizRankBoard();
+      }).getClassData(currentClass, weekNum);
+    }
+
+    // ⭐ 座位卡片渲染：懸浮氣泡備註、姓名後附校務帳號、支援拖曳與點擊交換
+    function renderGrid(students) {
+      const container = document.getElementById('classroomContainer');
+      container.innerHTML = '';
+
+      if (!seatLayoutMap || seatLayoutMap.length === 0) return;
+
+      seatLayoutMap.forEach((row, rIdx) => {
+        row.forEach((seatId, cIdx) => {
+          if (seatId !== 'AISLE') {
+            const student = students.find(s => Number(s.seatNo) === Number(seatId));
+            const card = document.createElement('div');
+            card.className = 'seat-card';
+            card.setAttribute('draggable', 'true');
+            card.setAttribute('data-seatid', seatId);
+
+            if (selectedSwapSeatId === seatId) {
+              card.classList.add('selected-swap');
+            }
+
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragover', handleDragOver);
+            card.addEventListener('dragleave', handleDragLeave);
+            card.addEventListener('drop', handleDrop);
+
+            card.addEventListener('click', function(e) {
+              if (e.target.tagName === 'BUTTON' || e.target.closest('.note-tooltip-wrapper')) return;
+              handleSeatCardClick(seatId);
+            });
+
+            if (student) {
+              const badgeClass = student.score < 0 ? 'score-badge minus' : 'score-badge';
+              
+              // ⭐ 懸浮備註氣泡 (預設隱藏，Hover 展開)
+              let noteBadgeHtml = student.remindNote ? `
+                <div class="note-tooltip-wrapper">
+                  <span class="note-icon-btn" onclick="editStudentNoteByIcon(${seatId})">📝 備註</span>
+                  <div class="note-popup-content">
+                    <span>${student.remindNote}</span>
+                    <b onclick="resolveRemindNote(event, ${seatId})" style="color:#22c55e; cursor:pointer;" title="銷案">✕</b>
+                  </div>
+                </div>
+              ` : `<button style="border:none; background:transparent; cursor:pointer; font-size:11px;" onclick="editStudentNoteByIcon(${seatId})">📝</button>`;
+
+              let indicatorsHtml = `
+                <div class="status-indicators" title="狀態燈號：🟢點名 🔵打字 🔴搶答 🍊作業 🟣同組">
+                  <span class="dot-badge ${student.status1_attend ? 'active-attend' : ''}">點</span>
+                  <span class="dot-badge ${student.status2_typing ? 'active-typing' : ''}">打</span>
+                  <span class="dot-badge ${student.status3_quiz ? 'active-quiz' : ''}">搶</span>
+                  <span class="dot-badge ${student.status4_work ? 'active-work' : ''}">業</span>
+                  <span class="dot-badge ${student.status5_group ? 'active-group' : ''}">組</span>
+                </div>
+              `;
+
+              let userCodeHtml = student.userCode ? `<span class="user-code-sub">(${student.userCode})</span>` : '';
+
+              card.innerHTML = `
+                <div class="seat-card-top">
+                  <span class="seat-label">${seatId}</span>
+                  <span class="student-name-bold">${student.studentNo} ${student.name} ${userCodeHtml}</span>
+                  ${noteBadgeHtml}
+                </div>
+                <div class="seat-card-bottom">
+                  ${indicatorsHtml}
+                  <span class="${badgeClass}">${student.score >= 0 ? '+' + student.score : student.score}</span>
+                </div>
+              `;
+            } else {
+              card.innerHTML = `
+                <div class="seat-card-top"><span class="seat-label">${seatId}</span><span class="student-name-bold" style="color:#aaa;">空位</span></div>
+                <div class="seat-card-bottom"><span style="font-size:11px; color:#aaa;">未派位</span></div>
+              `;
+            }
+            container.appendChild(card);
+          }
+        });
+      });
+    }
+
+    // 點擊交換處理
+    function handleSeatCardClick(seatId) {
+      if (!selectedSwapSeatId) {
+        selectedSwapSeatId = seatId;
+        showToast(`已選取 ${seatId} 號座位，請再點選另一個座位進行互換！`);
+        renderGrid(classCache[currentClass] || []);
+      } else {
+        if (selectedSwapSeatId !== seatId) {
+          executeSwapSeats(selectedSwapSeatId, seatId);
+        }
+        selectedSwapSeatId = null;
+        renderGrid(classCache[currentClass] || []);
+      }
+    }
+
+    function handleDragStart(e) {
+      draggedSeatId = this.getAttribute('data-seatid');
+      this.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+
+    function handleDragOver(e) {
+      if (e.preventDefault) e.preventDefault();
+      this.classList.add('drag-over');
+      return false;
+    }
+
+    function handleDragLeave() { this.classList.remove('drag-over'); }
+
+    function handleDrop(e) {
+      if (e.stopPropagation) e.stopPropagation();
+      this.classList.remove('drag-over');
+      document.querySelectorAll('.seat-card').forEach(c => c.classList.remove('dragging'));
+
+      const targetSeatId = this.getAttribute('data-seatid');
+      if (draggedSeatId && targetSeatId && draggedSeatId !== targetSeatId) {
+        executeSwapSeats(draggedSeatId, targetSeatId);
+      }
+      return false;
+    }
+
+    function executeSwapSeats(s1, s2) {
+      const list = classCache[currentClass] || [];
+      const std1 = list.find(s => Number(s.seatNo) === Number(s1));
+      const std2 = list.find(s => Number(s.seatNo) === Number(s2));
+
+      if (std1) std1.seatNo = Number(s2);
+      if (std2) std2.seatNo = Number(s1);
+
+      renderGrid(list);
+      showToast(`已將 ${s1} 號 與 ${s2} 號 座位互換！請記得點擊【📌 儲存座位擺設】！`);
+    }
+
+    function editStudentNoteByIcon(seatNo) {
+      const list = classCache[currentClass];
+      if (!list) return;
+      const student = list.find(s => Number(s.seatNo) === Number(seatNo));
+      if (!student) return;
+
+      let oldNote = student.remindNote || "";
+      let newNote = prompt(`請輸入對【${student.name}】的個人備註提醒（例如：作業補交）：`, oldNote);
+
+      if (newNote !== null) {
+        student.remindNote = newNote.trim();
+        renderGrid(list);
+        google.script.run.withSuccessHandler(showToast).saveStudentNote(currentClass, student.studentNo, student.name, student.remindNote);
+      }
+    }
+
+    function resolveRemindNote(e, seatNo) {
+      if (e) e.stopPropagation();
+      const list = classCache[currentClass];
+      if (!list) return;
+      const student = list.find(s => Number(s.seatNo) === Number(seatNo));
+      if (!student || !student.remindNote) return;
+
+      const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
+      const oldNote = student.remindNote;
+
+      student.remindNote = "";
+      renderGrid(list);
+
+      google.script.run.withSuccessHandler(showToast).resolveStudentNote(currentClass, weekNum, student.studentNo, student.name, oldNote);
+    }
+
+    function initTermReportInlineSelect() {
+      const select = document.getElementById('reportClassSelectInline');
+      select.innerHTML = '';
+      
+      google.script.run.withSuccessHandler(list => {
+        list.forEach(cls => {
+          let opt = document.createElement('option');
+          opt.value = cls; opt.innerText = cls + " 班";
+          if (cls === currentClass) opt.selected = true;
+          select.appendChild(opt);
+        });
+        loadTermReportDataInline();
+      }).getGradeClassList();
+    }
+
+    function loadTermReportDataInline() {
+      const cls = document.getElementById('reportClassSelectInline').value;
+      if (!cls) return;
+      document.getElementById('termReportTableInline').innerHTML = '<tr><td style="padding:10px;">⏳ 正在產生期末總成績整合報告中...</td></tr>';
+
+      google.script.run.withSuccessHandler(renderTermReportTableInline).getFinalTermReportData(cls);
+    }
+
+    let currentReportList = [];
+    function renderTermReportTableInline(data) {
+      const table = document.getElementById('termReportTableInline');
+      table.innerHTML = '';
+      currentReportList = data.students || [];
+
+      let headers = ['座號', '姓名', '平時評分(1~20週)', '打字最高得分', '打字最高WPM', '打字加分數', '期末總成績'];
+      let trHead = document.createElement('tr');
+      headers.forEach(h => {
+        let th = document.createElement('th');
+        th.innerText = h;
+        trHead.appendChild(th);
+      });
+      table.appendChild(trHead);
+
+      currentReportList.forEach(s => {
+        let tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><b>${s.seat}</b></td>
+          <td><b>${s.name}</b></td>
+          <td>${s.termScoreSum} 分</td>
+          <td>${s.maxScore} 分</td>
+          <td>${s.maxWpm} WPM</td>
+          <td><span style="color:#27ae60; font-weight:bold;">+${s.typingBonus}</span></td>
+          <td><span style="color:#2c3e50; font-weight:900; font-size:14px;">${s.finalTotalScore} 分</span></td>
+        `;
+        table.appendChild(tr);
+      });
+    }
+
+    function loadTypingStatsInline() {
+      google.script.run.withSuccessHandler(renderTypingStatsTableInline).getTypingScoreStats();
+    }
+
+    function renderTypingStatsTableInline(data) {
+      const table = document.getElementById('typingStatsTableInline');
+      table.innerHTML = '';
+      if (!data || data.length === 0) {
+        table.innerHTML = '<tr><td style="padding:10px;">目前尚無打字練習成績紀錄</td></tr>';
+        return;
+      }
+
+      data.forEach((row, rIdx) => {
+        let tr = document.createElement('tr');
+        row.forEach((cell) => {
+          let cellElem = document.createElement(rIdx === 0 ? 'th' : 'td');
+          cellElem.innerText = cell;
+          tr.appendChild(cellElem);
+        });
+        table.appendChild(tr);
+      });
+    }
+
+    function exportTermReportCSV() {
+      const cls = document.getElementById('reportClassSelectInline').value;
+      if (!currentReportList || currentReportList.length === 0) return alert("無資料可匯出！");
+
+      let csvContent = "\uFEFF座號,姓名,平時評分(1~20週),打字最高得分,打字最高WPM,打字加分數,期末總成績\n";
+      currentReportList.forEach(s => {
+        csvContent += `"${s.seat}","${s.name}","${s.termScoreSum}","${s.maxScore}","${s.maxWpm}","${s.typingBonus}","${s.finalTotalScore}"\n`;
+      });
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${cls}班_期末成績總評估表.csv`;
+      a.click();
+    }
+
+    function handleWorkFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+          currentBase64Work = evt.target.result;
+          const img = document.getElementById('uploadPreviewImg');
+          img.src = currentBase64Work;
+          img.style.display = 'block';
+          document.getElementById('uploadPlaceholder').style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function submitStudentWork() {
+      const studentVal = document.getElementById('uploadStudentSelect').value;
+      if (!studentVal || !currentBase64Work) return alert("請選擇學生座號並選擇截圖圖片！");
+
+      const std = JSON.parse(studentVal);
+      showToast("⏳ 正在上傳作業截圖中...");
+
+      google.script.run.withSuccessHandler(res => {
+        showToast(res.message);
+        if (res.success) {
+          closeUploadInline();
+          if (isTeacherUnlocked) loadAdminClassData();
+        }
+      }).uploadWork({
+        className: currentClass,
+        seatNumber: std.seatNo,
+        studentName: std.name,
+        account: userGoogleAccount || std.userCode,
+        base64Data: currentBase64Work
+      });
+    }
+
+    // ⭐⭐⭐ 獎勵商城、學生金幣兌換與教師標籤貼紙出貨系統 ⭐⭐⭐
+
+    let currentShopProducts = [];
+    let currentStudentCoins = 0;
+    let pendingRedeemItem = null;
+    let currentAdminRedemptions = [];
+
+    // 載入學生端商城
+    function loadShopDataForStudent() {
+      const cls = currentClass;
+      const seatNo = currentStudentObj ? currentStudentObj.seatNo : null;
+      const container = document.getElementById('shopProductGrid');
+      if (container) {
+        container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:30px; color:#94a3b8; font-weight:bold;">⏳ 正在為您載入最新精選獎品清單中...</div>';
+      }
+
+      google.script.run.withSuccessHandler(data => {
+        currentShopProducts = data.products || [];
+        currentStudentCoins = data.studentCoins || 0;
+        
+        if (document.getElementById('studentShopCoinsBadge')) {
+          document.getElementById('studentShopCoinsBadge').innerText = currentStudentCoins;
+        }
+        if (document.getElementById('studentCoinsNum')) {
+          document.getElementById('studentCoinsNum').innerText = currentStudentCoins;
+        }
+
+        renderShopProducts(currentShopProducts, currentStudentCoins);
+      }).getShopData(cls, seatNo);
+    }
+
+    function renderShopProducts(products, coins) {
+      const container = document.getElementById('shopProductGrid');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const activeProducts = products.filter(p => p.status !== '已下架');
+      if (activeProducts.length === 0) {
+        container.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:40px; color:#94a3b8; font-size:15px; font-weight:bold;">📦 目前尚無上架商品，老師正在備貨進貨中，敬請期待！</div>';
+        return;
+      }
+
+      activeProducts.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+
+        // 折扣彩帶
+        let ribbonHtml = p.isDiscount ? `<div class="shop-discount-ribbon">${p.discountLabel || '🔥 限時特價'}</div>` : '';
+
+        // 庫存標籤
+        let stockHtml = '';
+        if (p.stock <= 0) {
+          stockHtml = '<span class="shop-stock-badge out">已售罄 (補貨中)</span>';
+        } else if (p.stock <= 3) {
+          stockHtml = `<span class="shop-stock-badge low">僅剩 ${p.stock} 件！</span>`;
+        } else {
+          stockHtml = `<span class="shop-stock-badge">剩餘 ${p.stock} 件</span>`;
+        }
+
+        // 價格區塊
+        let priceHtml = '';
+        if (p.isDiscount) {
+          priceHtml = `
+            <div>
+              <span class="shop-price-effective">🔥 ${p.discountPrice} <span style="font-size:13px;">幣</span></span>
+              <span class="shop-price-original">${p.originalPrice} 幣</span>
+            </div>
+          `;
+        } else {
+          priceHtml = `
+            <div>
+              <span class="shop-price-effective" style="color:#d97706;">🪙 ${p.originalPrice} <span style="font-size:13px;">幣</span></span>
+            </div>
+          `;
+        }
+
+        // 兌換按鈕
+        let btnHtml = '';
+        if (!currentStudentObj) {
+          btnHtml = `<button class="btn-redeem disabled" disabled>請先於頂部選取座號</button>`;
+        } else if (p.stock <= 0) {
+          btnHtml = `<button class="btn-redeem disabled" disabled>已無庫存</button>`;
+        } else if (coins < p.effectivePrice) {
+          const diff = p.effectivePrice - coins;
+          btnHtml = `<button class="btn-redeem disabled" disabled title="您有 ${coins} 幣，還差 ${diff} 幣">金幣不足 (差 ${diff} 幣)</button>`;
+        } else {
+          btnHtml = `<button class="btn-redeem" onclick="openConfirmRedeemModal('${p.id}', '${escapeHtml(p.name)}', ${p.effectivePrice})">🎁 立即兌換</button>`;
+        }
+
+        const safeImg = p.imgUrl ? escapeHtml(p.imgUrl) : 'https://images.unsplash.com/photo-1585336261026-775796b3e7ee?w=400&q=80';
+
+        card.innerHTML = `
+          <div class="shop-card-img-wrap">
+            ${ribbonHtml}
+            <img class="shop-card-img" src="${safeImg}" alt="${escapeHtml(p.name)}" onerror="this.src='https://images.unsplash.com/photo-1585336261026-775796b3e7ee?w=400&q=80'">
+          </div>
+          <div class="shop-card-body">
+            <div>
+              <div class="shop-card-title">${escapeHtml(p.name)}</div>
+              <div class="shop-card-desc">${escapeHtml(p.desc || '精選課堂榮譽兌換禮品')}</div>
+            </div>
+            <div class="shop-price-row">
+              ${priceHtml}
+              ${stockHtml}
+            </div>
+            ${btnHtml}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    // 打開確認兌換彈窗
+    function openConfirmRedeemModal(prodId, prodName, effPrice) {
+      if (!currentStudentObj) return alert("請先於頁面上方選取您的班級與座號！");
+      
+      const remain = currentStudentCoins - effPrice;
+      pendingRedeemItem = { id: prodId, name: prodName, price: effPrice, remaining: remain };
+
+      document.getElementById('confirmRedeemStudentText').innerText = `${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}`;
+      document.getElementById('confirmRedeemProductName').innerText = prodName;
+      document.getElementById('confirmRedeemPriceText').innerText = effPrice;
+      document.getElementById('confirmRedeemRemainingText').innerText = remain;
+
+      openModalById('modalConfirmRedeem');
+    }
+
+    // 執行學生禮品兌換
+    function executeRedeemConfirmed() {
+      if (!pendingRedeemItem || !currentStudentObj) return;
+
+      const btn = document.getElementById('btnExecuteRedeem');
+      btn.disabled = true;
+      btn.innerText = "⏳ 正在處理兌換中...";
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.innerText = "✅ 確認兌換";
+          closeModalById('modalConfirmRedeem');
+
+          if (res.success) {
+            alert(res.message);
+            currentStudentCoins = res.remainingCoins;
+            if (document.getElementById('studentShopCoinsBadge')) {
+              document.getElementById('studentShopCoinsBadge').innerText = currentStudentCoins;
+            }
+            if (document.getElementById('studentCoinsNum')) {
+              document.getElementById('studentCoinsNum').innerText = currentStudentCoins;
+            }
+            // 更新本班快取中學生的金幣
+            const list = classCache[currentClass] || [];
+            const std = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
+            if (std) std.coins = currentStudentCoins;
+
+            loadShopDataForStudent();
+          } else {
+            alert(res.message);
+          }
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.innerText = "✅ 確認兌換";
+          alert("兌換失敗: " + err.message);
+        })
+        .redeemShopProduct(currentClass, currentStudentObj.seatNo, currentStudentObj.name, pendingRedeemItem.id);
+    }
+
+    // 學生查看個人歷史兌換紀錄
+    function openStudentShopHistoryModal() {
+      if (!currentStudentObj) return alert("請先選擇您的班級與座號姓名！");
+      openModalById('modalStudentShopHistory');
+      
+      const tbody = document.getElementById('studentShopHistoryTbody');
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:14px; color:#94a3b8;">載入中...</td></tr>';
+
+      google.script.run.withSuccessHandler(data => {
+        const logs = data.studentLogs || [];
+        if (logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding:16px; color:#94a3b8;">您目前尚無禮品兌換紀錄喔！繼續加油集金幣！</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        logs.forEach(log => {
+          const tr = document.createElement('tr');
+          const isPending = (log.status === '待發放');
+          const statusBadge = isPending 
+            ? '<span style="background:#fef3c7; color:#d97706; padding:3px 8px; border-radius:6px; font-weight:900;">⏳ 待發放 (老師備課中)</span>'
+            : '<span style="background:#ecfdf5; color:#059669; padding:3px 8px; border-radius:6px; font-weight:900;">✅ 已領取</span>';
+
+          tr.innerHTML = `
+            <td>${log.time}</td>
+            <td style="font-weight:bold; color:#0f172a;">${escapeHtml(log.productName)}</td>
+            <td style="font-weight:900; color:#ea580c;">-${log.coins} 幣</td>
+            <td>${statusBadge}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }).getShopData(currentClass, currentStudentObj.seatNo);
+    }
+
+    // ⭐⭐⭐ 教師端商城管理與標籤出貨邏輯 ⭐⭐⭐
+
+    function loadAdminShopAllData() {
+      loadAdminProductsList();
+      populateAdminShopClassFilter();
+      loadAdminRedemptionLogs();
+      setupPasteImageHandler();
+    }
+
+    function populateAdminShopClassFilter() {
+      const select = document.getElementById('adminShopClassFilter');
+      if (!select) return;
+      const currentVal = select.value;
+      select.innerHTML = '<option value="ALL">全部班級</option>';
+      Object.keys(globalStudentsMap).forEach(cls => {
+        const opt = document.createElement('option');
+        opt.value = cls;
+        opt.innerText = cls + ' 班';
+        select.appendChild(opt);
+      });
+      if (currentVal) select.value = currentVal;
+    }
+
+    function loadAdminProductsList() {
+      google.script.run.withSuccessHandler(data => {
+        const products = data.products || [];
+        const tbody = document.getElementById('adminProductTableBody');
+        const countSpan = document.getElementById('adminProductCount');
+        if (countSpan) countSpan.innerText = products.length;
+        if (!tbody) return;
+
+        if (products.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:16px; color:#94a3b8;">目前尚未建立任何商品，請點右上角「➕ 上架新商品」！</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        products.forEach(p => {
+          const tr = document.createElement('tr');
+          const safeImg = p.imgUrl ? escapeHtml(p.imgUrl) : 'https://images.unsplash.com/photo-1585336261026-775796b3e7ee?w=400&q=80';
+          
+          let discountText = p.isDiscount 
+            ? `<b style="color:#ea580c;">🔥 ${p.discountPrice} 點</b><br><span style="font-size:11px; color:#f97316;">${p.discountLabel || '特價中'}</span>` 
+            : `<span style="color:#94a3b8;">無折扣</span>`;
+
+          let isPub = (p.status === '上架中' || p.status === '已發布' || p.status === '公開');
+          let statusBadge = (p.status === '已下架')
+            ? '<span style="color:#ef4444; font-weight:bold;">已下架</span>'
+            : (isPub ? '<span style="color:#10b981; font-weight:bold;">🟢 上架公開</span>' : '<span style="color:#64748b; font-weight:bold;">🙈 隱藏草稿</span>');
+
+          tr.innerHTML = `
+            <td style="text-align:center;"><img src="${safeImg}" style="width:40px; height:40px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;"></td>
+            <td><b>${escapeHtml(p.name)}</b><br><span style="font-size:11px; color:#64748b;">${escapeHtml(p.desc || '')}</span></td>
+            <td><b>${p.originalPrice} 點</b></td>
+            <td>${discountText}</td>
+            <td><b style="color:${p.stock > 0 ? '#059669' : '#ef4444'}">${p.stock}</b></td>
+            <td>${p.sold}</td>
+            <td>${statusBadge}</td>
+            <td>
+              <button style="background:#2563eb; color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;" onclick='openEditProductModal(${JSON.stringify(p)})'>編輯</button>
+              <button style="background:${isPub ? '#64748b' : '#059669'}; color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px; margin-left:4px;" onclick="toggleProductPublishedAdmin('${p.id}')">${isPub ? '隱藏' : '公開'}</button>
+              <button style="background:#ef4444; color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px; margin-left:4px;" onclick="deleteProductAdmin('${p.id}')">下架</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }).getShopData(null, null, true);
+    }
+
+    // 開啟新增/編輯商品彈窗
+    function openAddProductModal() {
+      document.getElementById('productModalTitle').innerText = "➕ 上架新商品";
+      document.getElementById('prodEditId').value = "";
+      document.getElementById('prodNameInput').value = "";
+      document.getElementById('prodDescInput').value = "";
+      document.getElementById('prodImgUrlInput').value = "";
+      document.getElementById('prodOrigPriceInput').value = "25";
+      document.getElementById('prodStockInput').value = "10";
+      document.getElementById('prodIsDiscountCb').checked = false;
+      document.getElementById('prodDiscPriceInput').value = "20";
+      document.getElementById('prodDiscLabelInput').value = "🔥 本週特惠";
+      document.getElementById('discountFieldsRow').style.display = 'none';
+      document.getElementById('prodPreviewImgEl').style.display = 'none';
+      if (document.getElementById('prodIsPublishedCb')) document.getElementById('prodIsPublishedCb').checked = true;
+      if (document.getElementById('prodQuickPasteText')) document.getElementById('prodQuickPasteText').value = "";
+
+      openModalById('modalAddEditProduct');
+    }
+
+    function openEditProductModal(p) {
+      document.getElementById('productModalTitle').innerText = "✏️ 編輯商品資訊";
+      document.getElementById('prodEditId').value = p.id;
+      document.getElementById('prodNameInput').value = p.name || "";
+      document.getElementById('prodDescInput').value = p.desc || "";
+      document.getElementById('prodImgUrlInput').value = p.imgUrl || "";
+      document.getElementById('prodOrigPriceInput').value = p.originalPrice || 20;
+      document.getElementById('prodStockInput').value = p.stock !== undefined ? p.stock : 10;
+      
+      const isDisc = !!p.isDiscount;
+      document.getElementById('prodIsDiscountCb').checked = isDisc;
+      document.getElementById('prodDiscPriceInput').value = p.discountPrice || p.originalPrice;
+      document.getElementById('prodDiscLabelInput').value = p.discountLabel || "🔥 本週特惠";
+      document.getElementById('discountFieldsRow').style.display = isDisc ? 'flex' : 'none';
+
+      const isPub = (p.status !== '草稿隱藏' && p.status !== '已下架');
+      if (document.getElementById('prodIsPublishedCb')) document.getElementById('prodIsPublishedCb').checked = isPub;
+      if (document.getElementById('prodQuickPasteText')) document.getElementById('prodQuickPasteText').value = "";
+
+      if (p.imgUrl) {
+        updateProdPreviewImg(p.imgUrl);
+      } else {
+        document.getElementById('prodPreviewImgEl').style.display = 'none';
+      }
+
+      openModalById('modalAddEditProduct');
+    }
+
+    function toggleDiscountInputs(isChecked) {
+      document.getElementById('discountFieldsRow').style.display = isChecked ? 'flex' : 'none';
+    }
+
+    function updateProdPreviewImg(url) {
+      const img = document.getElementById('prodPreviewImgEl');
+      if (url && url.trim()) {
+        img.src = url.trim();
+        img.style.display = 'block';
+      } else {
+        img.style.display = 'none';
+      }
+    }
+
+    // ⭐ 支援剪貼簿圖片直接 Ctrl+V 貼上（淘寶/拼多多複製圖片免存檔）
+    function setupPasteImageHandler() {
+      const pasteZone = document.getElementById('pasteImageZone');
+      if (!pasteZone || pasteZone._hasPasteListener) return;
+      pasteZone._hasPasteListener = true;
+
+      pasteZone.addEventListener('paste', function(e) {
+        const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image') !== -1) {
+            const blob = items[i].getAsFile();
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+              const base64Data = evt.target.result;
+              document.getElementById('prodImgUrlInput').value = base64Data;
+              updateProdPreviewImg(base64Data);
+              showToast("✅ 已成功貼上剪貼簿圖片！");
+            };
+            reader.readAsDataURL(blob);
+            e.preventDefault();
+            return;
+          }
+        }
+      });
+    }
+
+    function saveProductFromModal() {
+      const id = document.getElementById('prodEditId').value;
+      const name = document.getElementById('prodNameInput').value.trim();
+      const desc = document.getElementById('prodDescInput').value.trim();
+      const imgUrl = document.getElementById('prodImgUrlInput').value.trim();
+      const origPrice = Number(document.getElementById('prodOrigPriceInput').value) || 0;
+      const stock = Number(document.getElementById('prodStockInput').value) || 0;
+      const isDiscount = document.getElementById('prodIsDiscountCb').checked;
+      const discPrice = Number(document.getElementById('prodDiscPriceInput').value) || origPrice;
+      const discLabel = document.getElementById('prodDiscLabelInput').value.trim();
+      const isPublished = document.getElementById('prodIsPublishedCb') ? document.getElementById('prodIsPublishedCb').checked : true;
+
+      if (!name) return alert("請輸入商品名稱！");
+      if (origPrice <= 0) return alert("請輸入有效的商品原價點數！");
+
+      const prod = {
+        id: id,
+        name: name,
+        desc: desc,
+        imgUrl: imgUrl,
+        originalPrice: origPrice,
+        stock: stock,
+        isDiscount: isDiscount,
+        discountPrice: discPrice,
+        discountLabel: discLabel,
+        status: isPublished ? "上架中" : "草稿隱藏"
+      };
+
+      showToast("正在儲存商品中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        closeModalById('modalAddEditProduct');
+        loadAdminProductsList();
+      }).saveShopProduct(prod);
+    }
+
+    function deleteProductAdmin(productId) {
+      if (!confirm("確定要將此商品下架嗎？下架後學生端將不再顯示此商品。")) return;
+      showToast("正在下架商品...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        loadAdminProductsList();
+      }).deleteShopProduct(productId);
+    }
+
+    // 載入教師端兌換紀錄與出貨列表
+    function loadAdminRedemptionLogs() {
+      const cls = document.getElementById('adminShopClassFilter').value;
+      const status = document.getElementById('adminShopStatusFilter').value;
+      const tbody = document.getElementById('adminRedeemTableBody');
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:16px; color:#94a3b8;">載入中...</td></tr>';
+
+      google.script.run.withSuccessHandler(logs => {
+        currentAdminRedemptions = logs || [];
+        renderAdminRedemptionTable(currentAdminRedemptions);
+      }).getRedemptionAdminList(cls, status);
+    }
+
+    function renderAdminRedemptionTable(logs) {
+      const tbody = document.getElementById('adminRedeemTableBody');
+      if (!tbody) return;
+
+      if (logs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:20px; color:#94a3b8; font-size:14px;">目前沒有符合條件的兌換紀錄！</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      logs.forEach(log => {
+        const tr = document.createElement('tr');
+        const isPending = (log.status === '待發放');
+        const statusBadge = isPending 
+          ? '<span style="background:#fef3c7; color:#d97706; padding:3px 8px; border-radius:6px; font-weight:900;">⏳ 待發放</span>'
+          : '<span style="background:#ecfdf5; color:#059669; padding:3px 8px; border-radius:6px; font-weight:900;">✅ 已發放</span>';
+
+        tr.innerHTML = `
+          <td style="text-align:center;"><input type="checkbox" class="redeem-cb" value="${log.id}"></td>
+          <td><b>${log.className} 班</b></td>
+          <td><b>${log.seat} 號</b></td>
+          <td style="font-weight:900; color:#0f172a;">${escapeHtml(log.name)}</td>
+          <td style="font-weight:bold; color:#ea580c;">${escapeHtml(log.productName)}</td>
+          <td><b>${log.coins} 幣</b></td>
+          <td><span style="font-size:12px; color:#64748b;">${log.time}</span></td>
+          <td>${statusBadge}</td>
+          <td>
+            ${isPending ? `<button style="background:#10b981; color:white; border:none; padding:4px 8px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:12px;" onclick="markSingleDelivered('${log.id}')">發放完成</button>` : `<span style="font-size:12px; color:#94a3b8;">已完成</span>`}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function toggleSelectAllRedeem(masterCb) {
+      document.querySelectorAll('.redeem-cb').forEach(cb => cb.checked = masterCb.checked);
+    }
+
+    function markSingleDelivered(recordId) {
+      showToast("正在標記發放...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        loadAdminRedemptionLogs();
+      }).markRedemptionsAsDelivered([recordId]);
+    }
+
+    function batchMarkClassDelivered() {
+      const selected = Array.from(document.querySelectorAll('.redeem-cb:checked')).map(cb => cb.value);
+      let targetIds = [];
+
+      if (selected.length > 0) {
+        targetIds = selected;
+      } else {
+        // 若未單獨勾選，則詢問是否將畫面中所有待發放的項目全部標記
+        const pendingOnScreen = currentAdminRedemptions.filter(r => r.status === '待發放').map(r => r.id);
+        if (pendingOnScreen.length === 0) return alert("目前畫面上沒有待發放的項目！");
+        if (!confirm(`確定要將目前篩選清單中的 ${pendingOnScreen.length} 筆待發放項目，一鍵全部標記為【已發放】嗎？`)) return;
+        targetIds = pendingOnScreen;
+      }
+
+      showToast("正在批次更新發放狀態中...");
+      google.script.run.withSuccessHandler(msg => {
+        showToast(msg);
+        loadAdminRedemptionLogs();
+      }).markRedemptionsAsDelivered(targetIds);
+    }
+
+    // ⭐⭐⭐ 📋 列印格式一：課前巡位核對清單 (A4 快速點名單) ⭐⭐⭐
+    function openPrintChecklistModal() {
+      const targetClass = document.getElementById('adminShopClassFilter').value;
+      const logs = currentAdminRedemptions.filter(r => r.status === '待發放');
+
+      if (logs.length === 0) {
+        return alert("目前沒有待發放的禮物紀錄！請先切換班級或確認是否有學生兌換。");
+      }
+
+      const today = new Date().toLocaleDateString();
+      const classTitle = targetClass === 'ALL' ? '全校各班' : `${targetClass} 班`;
+
+      let rowsHtml = '';
+      logs.forEach((item, idx) => {
+        rowsHtml += `
+          <tr style="border-bottom:1px solid #cbd5e1; height:38px;">
+            <td style="text-align:center; font-size:16px;">[  ]</td>
+            <td style="text-align:center; font-weight:bold;">${item.className} 班</td>
+            <td style="text-align:center; font-weight:900; font-size:15px;">${item.seat} 號</td>
+            <td style="font-weight:900; font-size:15px; color:#0f172a;">${escapeHtml(item.name)}</td>
+            <td style="font-weight:bold; color:#c2410c;">${escapeHtml(item.productName)}</td>
+            <td style="text-align:center; font-weight:bold;">${item.coins} 幣</td>
+            <td style="font-size:11px; color:#64748b; text-align:center;">${item.time}</td>
+          </tr>
+        `;
+      });
+
+      const printHtml = `
+        <div style="font-family:'Microsoft JhengHei', sans-serif; padding:10px;">
+          <div style="text-align:center; border-bottom:2px solid #1e293b; padding-bottom:10px; margin-bottom:14px;">
+            <h2 style="margin:0; color:#1e293b;">🏫 電腦教室 學生獎品課前發放巡位核對單</h2>
+            <div style="font-size:13px; color:#475569; margin-top:6px; display:flex; justify-content:space-between;">
+              <span>班級對象：<b>${classTitle}</b></span>
+              <span>待發放件數：<b>${logs.length} 件</b></span>
+              <span>列印備課日期：<b>${today}</b></span>
+            </div>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; font-size:14px;">
+            <thead>
+              <tr style="background:#f1f5f9; border-bottom:2px solid #94a3b8; height:34px;">
+                <th style="width:60px; text-align:center;">核對</th>
+                <th style="width:70px; text-align:center;">班級</th>
+                <th style="width:60px; text-align:center;">座號</th>
+                <th style="text-align:left;">姓名</th>
+                <th style="text-align:left;">兌換禮物名稱</th>
+                <th style="width:70px; text-align:center;">扣除金幣</th>
+                <th style="width:110px; text-align:center;">兌換時間</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+
+          <div style="margin-top:20px; font-size:12px; color:#64748b; text-align:right;">
+            電腦教室座位與課堂管理系統 榮譽商城配貨單
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printModalTitle').innerText = "📋 列印課前巡位核對清單";
+      document.getElementById('printableContent').innerHTML = printHtml;
+      openModalById('modalPrintPreview');
+    }
+
+    // ⭐⭐⭐ 🏷️ 列印格式二：禮物標籤貼紙 (A4 網格標籤排版，直接貼在禮品上) ⭐⭐⭐
+    function openPrintStickersModal() {
+      const targetClass = document.getElementById('adminShopClassFilter').value;
+      const logs = currentAdminRedemptions.filter(r => r.status === '待發放');
+
+      if (logs.length === 0) {
+        return alert("目前沒有待發放的禮物紀錄！請先切換班級或確認是否有學生兌換。");
+      }
+
+      let stickersHtml = '';
+      logs.forEach(item => {
+        stickersHtml += `
+          <div class="sticker-card">
+            <div class="sticker-header">
+              <span class="sticker-school-tag">💻 電腦教室 榮譽兌換貼紙</span>
+              <span style="font-size:12px; font-weight:bold; color:#0284c7;">⭐ 表現優異</span>
+            </div>
+            <div class="sticker-student-info">
+              【 ${item.className} 班  ${item.seat} 號 】 ${escapeHtml(item.name)}
+            </div>
+            <div class="sticker-product-info">
+              🎁 獎品：${escapeHtml(item.productName)}
+            </div>
+            <div class="sticker-footer">
+              <span>扣抵：${item.coins} 枚金幣</span>
+              <span>日期：${item.time.split(' ')[0]}</span>
+            </div>
+          </div>
+        `;
+      });
+
+      const printHtml = `
+        <div style="font-family:'Microsoft JhengHei', sans-serif;">
+          <div class="no-print" style="background:#e0f2fe; color:#0369a1; padding:8px 12px; border-radius:6px; font-size:12px; font-weight:bold; margin-bottom:12px;">
+            💡 提示：本版面專為 A4 標籤貼紙或一般紙張裁切設計（每排 2 張標籤），送往印表機即可直接印出貼在禮品袋上！
+          </div>
+          <div class="sticker-print-grid">
+            ${stickersHtml}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('printModalTitle').innerText = "🏷️ 列印禮物標籤貼紙 (A4 網格排版)";
+      document.getElementById('printableContent').innerHTML = printHtml;
+      openModalById('modalPrintPreview');
+    }
+
+    function executeBrowserPrint() {
+      window.print();
+    }
+  </script>
+</body>
+</html>
