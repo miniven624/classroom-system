@@ -794,6 +794,22 @@
       justify-content: space-between;
       align-items: center;
     }
+
+    /* 桌機大字版（2026-12-21 惠文回饋：1920 桌機字太小） */
+    @media (min-width: 1200px) {
+      html { font-size: 20px; }
+      .main-container { max-width: 1680px; }
+      .top-bar-section label, .seat-label { font-size: 19px; }
+      .top-bar-section select, .teacher-action-bar select { font-size: 18px; padding: 10px 16px; }
+      button, .btn { font-size: 18px; }
+      .student-name-bold { font-size: 19px; }
+      .score-badge { font-size: 17px; }
+      .schedule-table, .stats-table, .report-table, .layout-grid-table, .rule-table { font-size: 17px; }
+      .typing-banner { font-size: 1.5rem; }
+      .target-word { font-size: 4rem; }
+      .target-zhuyin { font-size: 2.5rem; }
+      .type-input { font-size: 2.2rem; }
+    }
   </style>
 </head>
 <body>
