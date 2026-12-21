@@ -1097,6 +1097,7 @@
         <div class="typing-card-inline" id="typingGameBox">
           <div id="gameWelcomeBanner" class="typing-banner">👋 請先於上方選擇【班級】與【座號姓名】</div>
 
+          <div id="classMinScoreHint" style="font-size:15px;font-weight:900;color:#b45309;background:#fef3c7;border-radius:8px;padding:6px 12px;margin:8px 0;">⭐ 先簽到，打字達門檻分數可得星星加分！</div>
           <div class="typing-stats-row">
             <div style="display:inline-flex; gap:8px; align-items:center;">
               <select id="gameTimeSelect" style="padding:6px 10px; border-radius:8px; font-weight:bold;">
@@ -1201,11 +1202,11 @@
 
       <div class="admin-panel-card">
         <div class="admin-subtab-header">
-          <button class="admin-subtab-btn active" id="adminSubBtn_seat" onclick="switchAdminSubTab('seat')">🪑 座位管理</button>
-          <button class="admin-subtab-btn" id="adminSubBtn_score" onclick="switchAdminSubTab('score')">📊 成績與評估</button>
-          <button class="admin-subtab-btn" id="adminSubBtn_import" onclick="switchAdminSubTab('import')">📥 班級名單匯入 ⭐</button>
-          <button class="admin-subtab-btn" id="adminSubBtn_shop" onclick="switchAdminSubTab('shop')">🛍️ 商城與出貨 ⭐</button>
-          <button class="admin-subtab-btn" id="adminSubBtn_env" onclick="switchAdminSubTab('env')">⚙️ 系統環境</button>
+          <button class="admin-subtab-btn active" id="adminSubBtn_seat" onclick="switchAdminSubTab('seat')">🪑 課堂進行中</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_score" onclick="switchAdminSubTab('score')">📊 成績與報表</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_shop" onclick="switchAdminSubTab('shop')">🛍️ 獎勵商城</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_env" onclick="switchAdminSubTab('env')">⭐ 規則設定</button>
+          <button class="admin-subtab-btn" id="adminSubBtn_import" onclick="switchAdminSubTab('import')">🏫 班級設定</button>
         </div>
 
         <!-- 子頁簽 1：座位點名表 -->
@@ -1241,14 +1242,11 @@
 
         <!-- 子頁簽 3：成績與評估管理 -->
         <div id="adminSubTab_score" class="admin-subtab-content">
-          <h4 style="margin-top: 0; color: #2c3e50; margin-bottom: 8px;">📊 成績與期末評估管理系統</h4>
+          <h4 style="margin-top: 0; color: #2c3e50; margin-bottom: 8px;">📊 成績與報表（看成績、匯出，不在這裡改規則）</h4>
 
           <div class="four-inline-subtab-header">
-            <button class="four-inline-btn active" id="fourBtn_termReport" onclick="switchFourInlineTab('termReport')">📑 期末學期總成績評估報告</button>
-            <button class="four-inline-btn" id="fourBtn_typingStats" onclick="switchFourInlineTab('typingStats')">📊 打字成績流水帳紀錄</button>
-            <button class="four-inline-btn" id="fourBtn_optionsConfig" onclick="switchFourInlineTab('optionsConfig')">📌 課堂平時加扣分選項管理</button>
-            <button class="four-inline-btn" id="fourBtn_typingRules" onclick="switchFourInlineTab('typingRules')">🎮 打字大冒險狂熱加分規則</button>
-            <button class="four-inline-btn" id="fourBtn_quizRules" onclick="switchFourInlineTab('quizRules')">⚡ 課堂搶答任務加分規則</button>
+            <button class="four-inline-btn active" id="fourBtn_termReport" onclick="switchFourInlineTab('termReport')">📑 期末總成績</button>
+            <button class="four-inline-btn" id="fourBtn_typingStats" onclick="switchFourInlineTab('typingStats')">📊 打字成績紀錄</button>
           </div>
 
           <div id="fourTab_termReport" class="four-inline-content active">
@@ -1272,6 +1270,16 @@
             </div>
           </div>
 
+        </div>
+
+        <!-- 子頁簽：規則設定（加扣分選項／打字星星／搶答／題庫鎖定） -->
+        <div id="adminSubTab_env" class="admin-subtab-content">
+          <h3 style="margin-top:0; color:#1e293b;">⭐ 規則設定（偶爾調整一次就好）</h3>
+          <div class="four-inline-subtab-header">
+            <button class="four-inline-btn" id="fourBtn_optionsConfig" onclick="switchFourInlineTab('optionsConfig')">📌 加扣分選項</button>
+            <button class="four-inline-btn" id="fourBtn_typingRules" onclick="switchFourInlineTab('typingRules')">🎮 打字星星門檻</button>
+            <button class="four-inline-btn" id="fourBtn_quizRules" onclick="switchFourInlineTab('quizRules')">⚡ 搶答加分</button>
+          </div>
           <div id="fourTab_optionsConfig" class="four-inline-content">
             <h5 style="margin-top:0; color:#1e293b;">📌 設定點名表快選加扣分按鈕名稱與權重</h5>
             <div id="scoreOptionList"></div>
@@ -1295,7 +1303,10 @@
             </table>
 
             <div style="margin-top:12px; font-size:13px; font-weight:bold; color:#0369a1;">
-              達標最低總得分門檻：<input type="number" id="feverMinScoreForBonus" value="100" style="width:70px; text-align:center;"> 分可獲得平時加分
+              全域達標門檻：<input type="number" id="feverMinScoreForBonus" value="60" style="width:70px; text-align:center;"> 分可獲得平時加分（星星）
+            </div>
+            <div style="margin-top:10px; font-size:13px; font-weight:bold; color:#0369a1;">
+              逐班門檻（空白＝用全域）：<span id="classMinScoreInputs"></span>
             </div>
 
             <button style="background:#0284c7; color:white; border:none; padding:8px 18px; border-radius:6px; font-weight:bold; cursor:pointer; margin-top:14px;" onclick="saveTypingFeverRulesData()">💾 儲存三態加成設定</button>
@@ -1321,66 +1332,6 @@
               <button style="background:#27ae60; color:white; border:none; padding:6px 18px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveQuizRulesData()">💾 儲存搶答規則設定</button>
             </div>
           </div>
-        </div>
-
-        <!-- 子頁簽 5：系統環境 (整合金幣設定、課表排程、格局編輯與外觀) -->
-        <div id="adminSubTab_env" class="admin-subtab-content">
-          <h3 style="margin-top:0; color:#1e293b;">⚙️ 系統環境、課表排程與課堂規則總設定</h3>
-          
-          <!-- 🪙 卡片 1：智慧金幣活動生效週次與加分懲罰規則設定 -->
-          <div class="env-card-section" style="background:#fefce8; border:1.5px solid #fde047; border-radius:12px; padding:16px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-              <h4 style="margin:0; color:#854d0e; display:flex; align-items:center; gap:8px;">
-                <span>🪙 智慧金幣活動生效週次與加分懲罰規則設定</span>
-              </h4>
-              <button style="background:#ca8a04; color:white; border:none; padding:7px 18px; border-radius:8px; font-weight:900; cursor:pointer;" onclick="saveCoinRewardSettingsFromUi()">💾 儲存金幣與規則設定</button>
-            </div>
-            
-            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
-              <div>
-                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">📅 金幣活動正式開跑週次：</label>
-                <select id="coinStartWeekSelect" style="padding:6px 12px; border-radius:6px; font-weight:bold; border:1.5px solid #ca8a04; color:#854d0e;"></select>
-                <div style="font-size:11px; color:#a16207; margin-top:3px;">* 僅此週次起獲得之分數納入金幣，歷史分數不計入</div>
-              </div>
-
-              <div>
-                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">⚠️ 搶答重複點擊滿 3 次懲罰幅度：</label>
-                <div style="display:flex; gap:10px; align-items:center; font-size:13px;">
-                  <span>扣學期平時分：</span>
-                  <input type="number" id="quizPenaltyScoreInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 分
-                  <span style="margin-left:8px;">扣金幣：</span>
-                  <input type="number" id="quizPenaltyCoinInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 幣
-                </div>
-              </div>
-            </div>
-
-            <div style="background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
-              <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:6px;">🎁 各項課堂加分獲得金幣數（彈性自訂）：</label>
-              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
-                <div>簽到完成：+<input type="number" id="coinAddCheckInInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>帶課本：+<input type="number" id="coinAddBookInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>打字挑戰：+<input type="number" id="coinAddTypingInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>搶答第 1 名：+<input type="number" id="coinAddQuiz1Input" value="3" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>第 2 名：+<input type="number" id="coinAddQuiz2Input" value="2" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>第 3 名：+<input type="number" id="coinAddQuiz3Input" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 🗓️ 卡片 2：教師課表設定後台 -->
-          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="margin:0; color:#2c3e50;">🗓️ 教師課表設定後台</h4>
-              <div style="display:flex; gap:8px;">
-                <button style="background: #27ae60; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="saveScheduleDataInline()">💾 儲存課表</button>
-                <button style="background: #e74c3c; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="resetScheduleDataInline()">🔄 重置空白課表</button>
-              </div>
-            </div>
-            <div style="overflow-x: auto; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
-              <table class="schedule-table" id="scheduleTableInline"></table>
-            </div>
-          </div>
-
           <!-- 📁 卡片 3：題庫分類排序、預設與教師鎖定控制 -->
           <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -1404,32 +1355,13 @@
             <div id="categorySortListContainer" style="display:flex; flex-direction:column; gap:6px; max-width:550px;"></div>
           </div>
 
-          <!-- 📐 卡片 4：教室格局與座位編號宮格編輯器 -->
-          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-              <h4 style="margin: 0; color: #2c3e50;">📐 教室格局與座位編號宮格編輯器</h4>
-              <button style="background: #2563eb; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="saveLayoutGridData()">💾 儲存最新教室格局</button>
-            </div>
-            <p style="font-size:13px; color:#64748b; margin-bottom:8px;">您可以直接在下方宮格修改【座位編號】或改為【AISLE (走道)】：</p>
-            <div style="overflow-x: auto; max-height: 420px; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
-              <table class="layout-grid-table" id="layoutGridTable"></table>
-            </div>
-          </div>
 
-          <!-- 🖼 卡片 5：系統底圖 Banner -->
-          <div class="env-card-section env-card-warm-yellow" style="border-radius:12px; padding:16px;">
-            <h4 style="margin-top:0; color:#854d0e;">🖼 更換系統底圖 Banner (支援公開網址或 Google Drive 分享連結)</h4>
-            <input type="text" id="customBgUrlInput" placeholder="https://drive.google.com/file/d/xxx/view?usp=sharing" style="width:100%; padding:8px; border-radius:6px; border:1px solid #fde047; font-size:13px; margin-bottom:12px;">
-            
-            <div style="display:flex; gap:10px;">
-              <button style="background:#ca8a04; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveCustomBackground()">💾 儲存並套用底圖</button>
-              <button style="background:#64748b; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="resetCustomBackground()">🔄 恢復預設底圖</button>
-            </div>
-          </div>
+          
         </div>
 
-        <!-- 子頁簽 6：班級名單批次匯入 -->
+        <!-- 子頁簽：班級設定（名單匯入／課表／教室格局／底圖） -->
         <div id="adminSubTab_import" class="admin-subtab-content">
+          <h3 style="margin-top:0; color:#1e293b;">🏫 班級設定（開學或換班時才需要）</h3>
           <div style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 2px solid #3b82f6; border-radius: 12px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px;">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
               <h3 style="margin:0; color:#1e40af;">📥 班級學生名冊批次匯入系統</h3>
@@ -1493,13 +1425,50 @@
               </table>
             </div>
           </div>
+
+          <!-- 🗓️ 卡片 2：教師課表設定後台 -->
+          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <h4 style="margin:0; color:#2c3e50;">🗓️ 教師課表設定後台</h4>
+              <div style="display:flex; gap:8px;">
+                <button style="background: #27ae60; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="saveScheduleDataInline()">💾 儲存課表</button>
+                <button style="background: #e74c3c; color: white; border: none; padding: 6px 14px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="resetScheduleDataInline()">🔄 重置空白課表</button>
+              </div>
+            </div>
+            <div style="overflow-x: auto; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+              <table class="schedule-table" id="scheduleTableInline"></table>
+            </div>
+          </div>
+
+          <!-- 📐 卡片 4：教室格局與座位編號宮格編輯器 -->
+          <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <h4 style="margin: 0; color: #2c3e50;">📐 教室格局與座位編號宮格編輯器</h4>
+              <button style="background: #2563eb; color: white; border: none; padding: 7px 18px; border-radius: 6px; font-weight: bold; cursor: pointer;" onclick="saveLayoutGridData()">💾 儲存最新教室格局</button>
+            </div>
+            <p style="font-size:13px; color:#64748b; margin-bottom:8px;">您可以直接在下方宮格修改【座位編號】或改為【AISLE (走道)】：</p>
+            <div style="overflow-x: auto; max-height: 420px; background:white; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+              <table class="layout-grid-table" id="layoutGridTable"></table>
+            </div>
+          </div>
+
+          <!-- 🖼 卡片 5：系統底圖 Banner -->
+          <div class="env-card-section env-card-warm-yellow" style="border-radius:12px; padding:16px;">
+            <h4 style="margin-top:0; color:#854d0e;">🖼 更換系統底圖 Banner (支援公開網址或 Google Drive 分享連結)</h4>
+            <input type="text" id="customBgUrlInput" placeholder="https://drive.google.com/file/d/xxx/view?usp=sharing" style="width:100%; padding:8px; border-radius:6px; border:1px solid #fde047; font-size:13px; margin-bottom:12px;">
+            
+            <div style="display:flex; gap:10px;">
+              <button style="background:#ca8a04; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveCustomBackground()">💾 儲存並套用底圖</button>
+              <button style="background:#64748b; color:white; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="resetCustomBackground()">🔄 恢復預設底圖</button>
+            </div>
+          </div>
         </div>
 
-        <!-- 子頁簽 7：🛍️ 商城商品上架與出貨標籤列印 -->
+        <!-- 子頁簽：🛍️ 獎勵商城 -->
         <div id="adminSubTab_shop" class="admin-subtab-content">
           <div style="background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); border: 2px solid #ea580c; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
             <div>
-              <h3 style="margin: 0; color: #9a3412;">🛍️ 獎勵商城管理與課前出貨標籤系統</h3>
+              <h3 style="margin: 0; color: #9a3412;">🛍️ 獎勵商城（商品、出貨、金幣規則）</h3>
               <p style="margin: 4px 0 0 0; font-size: 13px; color: #c2410c;">
                 管理商城獎品定價與打折促銷；課前一鍵列印「巡位核對單」或「禮品標籤貼紙」直接放學生桌上！
               </p>
@@ -1587,6 +1556,46 @@
               </table>
             </div>
           </div>
+          <!-- 🪙 卡片 1：智慧金幣活動生效週次與加分懲罰規則設定 -->
+          <div class="env-card-section" style="background:#fefce8; border:1.5px solid #fde047; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <h4 style="margin:0; color:#854d0e; display:flex; align-items:center; gap:8px;">
+                <span>🪙 智慧金幣活動生效週次與加分懲罰規則設定</span>
+              </h4>
+              <button style="background:#ca8a04; color:white; border:none; padding:7px 18px; border-radius:8px; font-weight:900; cursor:pointer;" onclick="saveCoinRewardSettingsFromUi()">💾 儲存金幣與規則設定</button>
+            </div>
+            
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
+              <div>
+                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">📅 金幣活動正式開跑週次：</label>
+                <select id="coinStartWeekSelect" style="padding:6px 12px; border-radius:6px; font-weight:bold; border:1.5px solid #ca8a04; color:#854d0e;"></select>
+                <div style="font-size:11px; color:#a16207; margin-top:3px;">* 僅此週次起獲得之分數納入金幣，歷史分數不計入</div>
+              </div>
+
+              <div>
+                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">⚠️ 搶答重複點擊滿 3 次懲罰幅度：</label>
+                <div style="display:flex; gap:10px; align-items:center; font-size:13px;">
+                  <span>扣學期平時分：</span>
+                  <input type="number" id="quizPenaltyScoreInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 分
+                  <span style="margin-left:8px;">扣金幣：</span>
+                  <input type="number" id="quizPenaltyCoinInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 幣
+                </div>
+              </div>
+            </div>
+
+            <div style="background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
+              <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:6px;">🎁 各項課堂加分獲得金幣數（彈性自訂）：</label>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
+                <div>簽到完成：+<input type="number" id="coinAddCheckInInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>帶課本：+<input type="number" id="coinAddBookInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>打字挑戰：+<input type="number" id="coinAddTypingInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>搶答第 1 名：+<input type="number" id="coinAddQuiz1Input" value="3" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>第 2 名：+<input type="number" id="coinAddQuiz2Input" value="2" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>第 3 名：+<input type="number" id="coinAddQuiz3Input" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </div>
     </div>
@@ -1826,8 +1835,29 @@
       });
 
       if (document.getElementById('feverMinScoreForBonus')) {
-        document.getElementById('feverMinScoreForBonus').value = rulesObj.minScoreForTermBonus || 100;
+        document.getElementById('feverMinScoreForBonus').value = rulesObj.minScoreForTermBonus || 60;
       }
+      const wrap = document.getElementById('classMinScoreInputs');
+      if (wrap) {
+        wrap.innerHTML = '';
+        ['301','311','312','410','411','412','413'].forEach(cls => {
+          const v = (rulesObj.classMinScore && rulesObj.classMinScore[cls] != null) ? rulesObj.classMinScore[cls] : '';
+          wrap.innerHTML += ` ${cls}班 <input type="number" class="class-min-score" data-cls="${cls}" value="${v}" placeholder="全域" style="width:64px;text-align:center;">`;
+        });
+      }
+      updateClassMinScoreHint();
+    }
+
+    function getClassMinScore(cls) {
+      const r = currentFeverRules || {};
+      if (r.classMinScore && r.classMinScore[cls] != null && r.classMinScore[cls] !== '') return Number(r.classMinScore[cls]);
+      return Number(r.minScoreForTermBonus || 60);
+    }
+    function updateClassMinScoreHint() {
+      const el = document.getElementById('classMinScoreHint');
+      if (!el) return;
+      const cls = currentClass || (document.getElementById('classSelect') ? document.getElementById('classSelect').value : '');
+      el.innerText = cls ? `⭐ 先簽到，${cls} 班打字達 ${getClassMinScore(cls)} 分可得星星加分！` : '⭐ 先簽到，打字達門檻分數可得星星加分！';
     }
 
     function saveTypingFeverRulesData() {
@@ -1842,13 +1872,18 @@
         thresholds.push({ stateName: name, streakMin: streak, multiplier: mult, bonusScore: bonus });
       });
 
-      let minScore = Number(document.getElementById('feverMinScoreForBonus').value) || 100;
-      let newRules = { thresholds: thresholds, minScoreForTermBonus: minScore };
+      let minScore = Number(document.getElementById('feverMinScoreForBonus').value) || 60;
+      let classMinScore = {};
+      document.querySelectorAll('.class-min-score').forEach(inp => {
+        if (inp.value !== '') classMinScore[inp.dataset.cls] = Number(inp.value);
+      });
+      let newRules = { thresholds: thresholds, minScoreForTermBonus: minScore, classMinScore: classMinScore };
 
       showToast("正在儲存打字三態加成規則中...");
       google.script.run.withSuccessHandler(msg => {
         showToast(msg);
         currentFeverRules = newRules;
+        updateClassMinScoreHint();
       }).saveTypingFeverRules(newRules);
     }
 
@@ -2013,19 +2048,20 @@
         const btn = document.getElementById('adminSubBtn_import');
         if (btn) btn.classList.add('active');
         document.getElementById('adminSubTab_import').classList.add('active');
+        loadScheduleInline();
+        renderLayoutGridEditor();
       } else if (subTabName === 'shop') {
         const btn = document.getElementById('adminSubBtn_shop');
         if (btn) btn.classList.add('active');
         document.getElementById('adminSubTab_shop').classList.add('active');
         loadAdminShopAllData();
+        populateCoinSettingsToUi(currentCoinSettings);
       } else if (subTabName === 'env' || subTabName === 'layout' || subTabName === 'bank') {
         const btn = document.getElementById('adminSubBtn_env');
         if (btn) btn.classList.add('active');
         document.getElementById('adminSubTab_env').classList.add('active');
-        loadScheduleInline();
         renderCategorySortList();
-        renderLayoutGridEditor();
-        populateCoinSettingsToUi(currentCoinSettings);
+        switchFourInlineTab('typingRules');
       }
     }
 
@@ -3121,6 +3157,8 @@
         document.getElementById('gameUploadStatus').innerText = (res && res.message) ? res.message : res;
         updateStudentStatusNoticeBoard();
         loadAdminClassDataSilent();
+      }).withFailureHandler(err => {
+        document.getElementById('gameUploadStatus').innerText = '⚠️ 成績同步失敗，請告訴老師：' + (err && err.message ? err.message : err);
       }).saveTypingScore(currentClass, currentStudentObj.seatNo, currentStudentObj.name, catName, gameScore, wpm, 100, maxStateReached, hasCheckedIn);
 
       document.getElementById('gameStartBtn').style.display = 'inline-block';
@@ -3180,6 +3218,7 @@
 
     function loadAdminClassData() {
       currentClass = document.getElementById('classSelect').value;
+      updateClassMinScoreHint();
       const weekNum = document.getElementById('adminWeekSelectBar') ? document.getElementById('adminWeekSelectBar').value : 1;
       if (!currentClass) return;
 
