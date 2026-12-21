@@ -3117,8 +3117,8 @@
       const student = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
       const hasCheckedIn = student ? !!student.status1_attend : false;
 
-      google.script.run.withSuccessHandler(msg => {
-        document.getElementById('gameUploadStatus').innerText = msg;
+      google.script.run.withSuccessHandler(res => {
+        document.getElementById('gameUploadStatus').innerText = (res && res.message) ? res.message : res;
         updateStudentStatusNoticeBoard();
         loadAdminClassDataSilent();
       }).saveTypingScore(currentClass, currentStudentObj.seatNo, currentStudentObj.name, catName, gameScore, wpm, 100, maxStateReached, hasCheckedIn);
