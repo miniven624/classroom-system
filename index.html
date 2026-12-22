@@ -1006,7 +1006,7 @@
         <button class="student-subtab-btn active" id="stuSubBtn_attend" onclick="switchStudentSubTab('attend')">📋 簽到 / 打字 / 搶答活動</button>
         <button class="student-subtab-btn" id="stuSubBtn_submit" onclick="switchStudentSubTab('submit')">📤 繳交作業</button>
         <button class="student-subtab-btn" id="stuSubBtn_shop" onclick="switchStudentSubTab('shop')">🛍️ 獎勵商城</button>
-        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.3.1</span>
+        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.6.1</span>
       </div>
 
       <!-- 子頁 1：簽到 / 打字 / 搶答活動 -->
@@ -1076,7 +1076,7 @@
 
         <!-- 內頁直列說明卡片 -->
         <div id="inlineHelpCard" style="display:none; background:#f8fafc; padding:18px; border-radius:14px; border:2px solid #cbd5e1;">
-          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.3.1</span></h4>
+          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.6.1</span></h4>
           <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#334155;">
             <div style="background:#e0f2fe; padding:12px; border-radius:10px;">
               <b>🟢🔵🔴🍊🟣 狀態燈號圖示說明：</b><br>
@@ -2825,8 +2825,18 @@
       const board = document.getElementById('studentCheckedNoticeBoard');
       board.style.display = 'flex';
 
-      document.getElementById('checkedStudentWelcomeText').innerText = `已完成點名簽到：【${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}】`;
-      document.getElementById('checkedStudentAccountText').innerText = `校務帳號：${currentStudentObj.userCode || '已校園登入'}`;
+      const isAttended = !!(student && student.status1_attend);
+      if (isAttended) {
+        board.style.background = 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)';
+        board.style.borderColor = '#10b981';
+        document.getElementById('checkedStudentWelcomeText').innerText = `🎉 已完成點名簽到：【${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}】`;
+        document.getElementById('checkedStudentAccountText').innerText = `校務帳號：${currentStudentObj.userCode || '已校園登入'}`;
+      } else {
+        board.style.background = 'linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)';
+        board.style.borderColor = '#f59e0b';
+        document.getElementById('checkedStudentWelcomeText').innerText = `⚠️ 尚未簽到：【${currentClass} 班 ${currentStudentObj.seatNo}號 ${currentStudentObj.name}】`;
+        document.getElementById('checkedStudentAccountText').innerText = '請先按上方【簽到】，打字才有星星加分與金幣唷！';
+      }
       
       if (student) {
         document.getElementById('studentCurrentScoreNum').innerText = (student.score >= 0 ? '+' : '') + student.score;
@@ -3164,7 +3174,7 @@
       const hasCheckedIn = student ? !!student.status1_attend : false;
 
       google.script.run.withSuccessHandler(res => {
-        document.getElementById('gameUploadStatus').innerText = (res && res.message) ? res.message : res;
+        document.getElementById('gameUploadStatus').innerText = (res && res.message) ? res.message : String(res);
         updateStudentStatusNoticeBoard();
         loadAdminClassDataSilent();
       }).withFailureHandler(err => {
@@ -3238,6 +3248,7 @@
         classCache[currentClass] = data.students || [];
         if (data.layout) seatLayoutMap = data.layout;
         renderGrid(data.students || []);
+        if (currentStudentObj) updateStudentStatusNoticeBoard();
         loadQuizRankBoard();
       }).getClassData(currentClass, weekNum);
     }
@@ -3249,6 +3260,7 @@
         classCache[currentClass] = data.students || [];
         if (data.layout) seatLayoutMap = data.layout;
         renderGrid(data.students || []);
+        if (currentStudentObj) updateStudentStatusNoticeBoard();
         loadQuizRankBoard();
       }).getClassData(currentClass, weekNum);
     }
