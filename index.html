@@ -2853,6 +2853,16 @@
         document.getElementById('studentSelfSelect').focus();
         return;
       }
+      const list = classCache[currentClass] || [];
+      const student = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
+      if (!student || !student.status1_attend) {
+        const goPractice = confirm("⭐ 你還沒簽到唷！\n\n先按上方的【簽到】，打字達門檻才會拿到星星加分。\n\n按【取消】回去簽到；按【確定】先練習（這次不給星星加分）。");
+        if (!goPractice) {
+          const btnCheckIn = document.getElementById('btnCheckIn');
+          if (btnCheckIn) btnCheckIn.focus();
+          return;
+        }
+      }
       startInPageGame();
     }
 
