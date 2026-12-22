@@ -395,6 +395,13 @@
 
     .typing-display {
       background: linear-gradient(135deg, #eef2ff 0%, #e0e7ff 100%); border: 3px dashed #6366f1; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 130px;
+      /* 防複製題目：禁止選取文字（注音輸入不受影響） */
+      -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .typing-display .target-word, .typing-display .target-zhuyin {
+      -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+      -webkit-touch-callout: none; pointer-events: none;
     }
     .target-word { font-size: 3.2rem; font-weight: 900; color: #1e1b4b; margin-bottom: 8px; letter-spacing: 2px; }
     .target-zhuyin { font-size: 2rem; font-weight: bold; color: #4338ca; background: #ffffff; padding: 8px 24px; border-radius: 12px; box-shadow: 0 2px 8px rgba(99, 102, 241, 0.15); border: 1.5px solid #a5b4fc; }
@@ -1030,7 +1037,7 @@
         <button class="student-subtab-btn active" id="stuSubBtn_attend" onclick="switchStudentSubTab('attend')">📋 簽到 / 打字 / 搶答活動</button>
         <button class="student-subtab-btn" id="stuSubBtn_submit" onclick="switchStudentSubTab('submit')">📤 繳交作業</button>
         <button class="student-subtab-btn" id="stuSubBtn_shop" onclick="switchStudentSubTab('shop')">🛍️ 獎勵商城</button>
-        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.7.0</span>
+        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.8.0</span>
       </div>
 
       <!-- 子頁 1：簽到 / 打字 / 搶答活動 -->
@@ -1100,7 +1107,7 @@
 
         <!-- 內頁直列說明卡片 -->
         <div id="inlineHelpCard" style="display:none; background:#f8fafc; padding:18px; border-radius:14px; border:2px solid #cbd5e1;">
-          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.7.0</span></h4>
+          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.8.0</span></h4>
           <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#334155;">
             <div style="background:#e0f2fe; padding:12px; border-radius:10px;">
               <b>🟢🔵🔴🍊🟣 狀態燈號圖示說明：</b><br>
@@ -1268,16 +1275,6 @@
         <div id="adminSubTab_score" class="admin-subtab-content">
           <h4 style="margin-top: 0; color: #2c3e50; margin-bottom: 8px;">📊 成績與報表（看成績、匯出，不在這裡改規則）</h4>
 
-          <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:12px;margin-bottom:12px;">
-            <b>🎒 學生單一登入</b>
-            <label style="margin-left:12px;">身分檢查：
-              <select id="studentAuthModeSelect">
-                <option value="warn">先警告不擋（相容期）</option>
-                <option value="enforce">強制登入才能操作</option>
-              </select></label>
-            <label style="margin-left:12px;"><input type="checkbox" id="allowManualSelectChk" checked> 允許手動選座號（備援）</label>
-            <button style="margin-left:12px;background:#2563eb;color:white;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;cursor:pointer;" onclick="saveStudentAuthSettings()">💾 儲存</button>
-          </div>
           <div class="four-inline-subtab-header">
             <button class="four-inline-btn active" id="fourBtn_termReport" onclick="switchFourInlineTab('termReport')">📑 期末總成績</button>
             <button class="four-inline-btn" id="fourBtn_typingStats" onclick="switchFourInlineTab('typingStats')">📊 打字成績紀錄</button>
@@ -1308,14 +1305,21 @@
 
         <!-- 子頁簽：規則設定（加扣分選項／打字星星／搶答／題庫鎖定） -->
         <div id="adminSubTab_env" class="admin-subtab-content">
-          <h3 style="margin-top:0; color:#1e293b;">⭐ 規則設定（偶爾調整一次就好）</h3>
+          <h3 style="margin-top:0; color:#1e293b;">⭐ 規則設定（管理邏輯總覽，偶爾調整一次就好）</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;font-size:12px;">
+            <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:10px;"><b>📚 成績規則</b><br>加扣分選項進週分，期末結算用。</div>
+            <div style="background:#fefce8;border:1.5px solid #fde047;border-radius:10px;padding:10px;"><b>🪙 金幣規則</b><br>錢包兌換用，兌換不扣學期分。</div>
+            <div style="background:#f0f9ff;border:1.5px solid #bae6fd;border-radius:10px;padding:10px;"><b>🎮 打字星星</b><br>達門檻給平時加分，逐班可調。</div>
+            <div style="background:#fff1f2;border:1.5px solid #fda4af;border-radius:10px;padding:10px;"><b>⚡ 搶答</b><br>名次加分與違規扣分幅度。</div>
+            <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:10px;padding:10px;"><b>🎒 身分登入</b><br>單一登入警告／強制與手動備援。</div>
+          </div>
           <div class="four-inline-subtab-header">
             <button class="four-inline-btn" id="fourBtn_optionsConfig" onclick="switchFourInlineTab('optionsConfig')">📌 加扣分選項</button>
             <button class="four-inline-btn" id="fourBtn_typingRules" onclick="switchFourInlineTab('typingRules')">🎮 打字星星門檻</button>
             <button class="four-inline-btn" id="fourBtn_quizRules" onclick="switchFourInlineTab('quizRules')">⚡ 搶答加分</button>
           </div>
           <div id="fourTab_optionsConfig" class="four-inline-content">
-            <h5 style="margin-top:0; color:#1e293b;">📌 設定點名表快選加扣分按鈕名稱與權重</h5>
+            <h5 style="margin-top:0; color:#1e293b;">📚 成績規則：點名表快選加扣分按鈕（進週分、期末用）</h5>
             <div id="scoreOptionList"></div>
             <div style="margin-top:12px; display:flex; gap:10px;">
               <button style="background: #3498db; color: white; border: none; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-weight: bold;" onclick="addScoreOptionRow()">➕ 新增加扣分選項</button>
@@ -1324,7 +1328,7 @@
           </div>
 
           <div id="fourTab_typingRules" class="four-inline-content">
-            <h5 style="margin-top:0; color:#0369a1;">🎮 設定打字大冒險「正常/狂熱/無敵」三態加成與門檻</h5>
+            <h5 style="margin-top:0; color:#0369a1;">🎮 打字星星：達門檻給平時加分（模式 B 另給打字金幣）</h5>
             <div style="background:#eff6ff; border:1px solid #bae6fd; border-radius:8px; padding:10px; font-size:12px; color:#0284c7; margin-bottom:10px; font-weight:bold;">
               🔥 連擊進入狂熱狀態可觸發分數倍率加成；無敵狀態更是威力全開！
             </div>
@@ -1347,7 +1351,7 @@
           </div>
 
           <div id="fourTab_quizRules" class="four-inline-content">
-            <h5 style="margin-top:0; color:#e11d48;">⚡ 課堂搶答任務前 N 名加分規則與保底獎勵設定</h5>
+            <h5 style="margin-top:0; color:#e11d48;">⚡ 搶答：前 N 名加分與保底（違規扣分幅度在金幣卡）</h5>
             <p style="font-size:12px; color:#64748b; margin-bottom:12px;">點擊「一鍵加分」時，會自動依搶答名次發放對應加分；未入榜但有參與者給予保底加分：</p>
 
             <div style="background:#fff1f2; border:1.5px solid #f43f5e; border-radius:8px; padding:10px; font-size:13px; font-weight:bold; color:#be123c; margin-bottom:12px; display:inline-flex; align-items:center; gap:8px;">
@@ -1366,6 +1370,68 @@
               <button style="background:#27ae60; color:white; border:none; padding:6px 18px; border-radius:6px; font-weight:bold; cursor:pointer;" onclick="saveQuizRulesData()">💾 儲存搶答規則設定</button>
             </div>
           </div>
+          <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:12px;margin-bottom:12px;">
+            <b>🎒 身分登入</b><div style="font-size:12px;color:#475569;margin-top:4px;">學生用校務帳號登入自動帶班級座號；警告模式先不擋，穩定後切強制。</div>
+            <label style="margin-left:12px;">身分檢查：
+              <select id="studentAuthModeSelect">
+                <option value="warn">先警告不擋（相容期）</option>
+                <option value="enforce">強制登入才能操作</option>
+              </select></label>
+            <label style="margin-left:12px;"><input type="checkbox" id="allowManualSelectChk" checked> 允許手動選座號（備援）</label>
+            <button style="margin-left:12px;background:#2563eb;color:white;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;cursor:pointer;" onclick="saveStudentAuthSettings()">💾 儲存</button>
+          </div>
+          <!-- 🪙 卡片 1：智慧金幣活動生效週次與加分懲罰規則設定 -->
+          <div class="env-card-section" style="background:#fefce8; border:1.5px solid #fde047; border-radius:12px; padding:16px; margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <h4 style="margin:0; color:#854d0e; display:flex; align-items:center; gap:8px;">
+                <span>🪙 金幣規則（錢包，與學期成績分開）</span>
+              </h4>
+              <button style="background:#ca8a04; color:white; border:none; padding:7px 18px; border-radius:8px; font-weight:900; cursor:pointer;" onclick="saveCoinRewardSettingsFromUi()">💾 儲存金幣與規則設定</button>
+            </div>
+            
+            <div style="font-size:13px;color:#713f12;margin-bottom:10px;">成績帳（週分，期末用）與金幣錢包（兌換用）分開算，<b>兌換只扣金幣、永遠不扣學期分</b>。二選一：</div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
+              <label style="flex:1;min-width:240px;background:white;border:1.5px solid #fde047;border-radius:10px;padding:12px;cursor:pointer;">
+                <input type="radio" name="coinModeRadio" value="score"> <b>模式 A：週分 1:1 換金幣（目前）</b>
+                <div style="font-size:12px;color:#854d0e;margin-top:4px;">起始週起的週分直接變金幣，簡單好懂；下方各項金幣欄位不生效。</div>
+              </label>
+              <label style="flex:1;min-width:240px;background:white;border:1.5px solid #fde047;border-radius:10px;padding:12px;cursor:pointer;">
+                <input type="radio" name="coinModeRadio" value="event"> <b>模式 B：事件獨立給幣（新制）</b>
+                <div style="font-size:12px;color:#854d0e;margin-top:4px;">簽到／帶課本／打字／搶答各給下方設定的金幣，寫入「金幣紀錄」帳本，與成績完全分流。建議新週開始時切換，並把起始週設為切換週。</div>
+              </label>
+            </div>
+            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
+              <div>
+                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">📅 金幣活動正式開跑週次：</label>
+                <select id="coinStartWeekSelect" style="padding:6px 12px; border-radius:6px; font-weight:bold; border:1.5px solid #ca8a04; color:#854d0e;"></select>
+                <div style="font-size:11px; color:#a16207; margin-top:3px;">* 僅此週次起開始累積金幣，之前的分數不計入</div>
+              </div>
+
+              <div>
+                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">⚠️ 搶答重複點擊滿 3 次懲罰幅度：</label>
+                <div style="display:flex; gap:10px; align-items:center; font-size:13px;">
+                  <span>扣學期平時分：</span>
+                  <input type="number" id="quizPenaltyScoreInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 分
+                  <span style="margin-left:8px;">扣金幣：</span>
+                  <input type="number" id="quizPenaltyCoinInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 幣
+                </div>
+              </div>
+            </div>
+
+            <div style="background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
+              <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:6px;">🎁 模式 B 各事件給幣（模式 A 不生效）：</label>
+              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
+                <div>簽到完成：+<input type="number" id="coinAddCheckInInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>帶課本：+<input type="number" id="coinAddBookInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>打字挑戰：+<input type="number" id="coinAddTypingInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>搶答第 1 名：+<input type="number" id="coinAddQuiz1Input" value="3" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>第 2 名：+<input type="number" id="coinAddQuiz2Input" value="2" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>第 3 名：+<input type="number" id="coinAddQuiz3Input" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+                <div>搶答其他名次：+<input type="number" id="coinAddQuizOtherInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
+              </div>
+            </div>
+          </div>
+
           <!-- 📁 卡片 3：題庫分類排序、預設與教師鎖定控制 -->
           <div class="env-card-section" style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:16px; margin-bottom:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -1590,46 +1656,7 @@
               </table>
             </div>
           </div>
-          <!-- 🪙 卡片 1：智慧金幣活動生效週次與加分懲罰規則設定 -->
-          <div class="env-card-section" style="background:#fefce8; border:1.5px solid #fde047; border-radius:12px; padding:16px; margin-bottom:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-              <h4 style="margin:0; color:#854d0e; display:flex; align-items:center; gap:8px;">
-                <span>🪙 智慧金幣活動生效週次與加分懲罰規則設定</span>
-              </h4>
-              <button style="background:#ca8a04; color:white; border:none; padding:7px 18px; border-radius:8px; font-weight:900; cursor:pointer;" onclick="saveCoinRewardSettingsFromUi()">💾 儲存金幣與規則設定</button>
-            </div>
-            
-            <div style="display:flex; gap:16px; flex-wrap:wrap; margin-bottom:14px; background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
-              <div>
-                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">📅 金幣活動正式開跑週次：</label>
-                <select id="coinStartWeekSelect" style="padding:6px 12px; border-radius:6px; font-weight:bold; border:1.5px solid #ca8a04; color:#854d0e;"></select>
-                <div style="font-size:11px; color:#a16207; margin-top:3px;">* 僅此週次起獲得之分數納入金幣，歷史分數不計入</div>
-              </div>
-
-              <div>
-                <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:4px;">⚠️ 搶答重複點擊滿 3 次懲罰幅度：</label>
-                <div style="display:flex; gap:10px; align-items:center; font-size:13px;">
-                  <span>扣學期平時分：</span>
-                  <input type="number" id="quizPenaltyScoreInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 分
-                  <span style="margin-left:8px;">扣金幣：</span>
-                  <input type="number" id="quizPenaltyCoinInput" step="0.1" value="0.5" style="width:60px; text-align:center; font-weight:bold; padding:4px; border:1px solid #cbd5e1; border-radius:4px;"> 幣
-                </div>
-              </div>
-            </div>
-
-            <div style="background:white; padding:12px; border-radius:8px; border:1px solid #fef08a;">
-              <label style="font-weight:bold; color:#713f12; font-size:13px; display:block; margin-bottom:6px;">🎁 各項課堂加分獲得金幣數（彈性自訂）：</label>
-              <div style="display:flex; gap:14px; flex-wrap:wrap; font-size:13px;">
-                <div>簽到完成：+<input type="number" id="coinAddCheckInInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>帶課本：+<input type="number" id="coinAddBookInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>打字挑戰：+<input type="number" id="coinAddTypingInput" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>搶答第 1 名：+<input type="number" id="coinAddQuiz1Input" value="3" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>第 2 名：+<input type="number" id="coinAddQuiz2Input" value="2" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-                <div>第 3 名：+<input type="number" id="coinAddQuiz3Input" value="1" style="width:50px; text-align:center; font-weight:bold; padding:3px; border:1px solid #cbd5e1; border-radius:4px;"> 幣</div>
-              </div>
-            </div>
-          </div>
-
+          <div style="background:#fefce8;border:1.5px solid #fde047;border-radius:10px;padding:12px;font-size:13px;color:#854d0e;">🪙 金幣規則已移到「⭐ 規則設定 → 金幣規則」統一管理；兌換只扣金幣錢包，不影響學期成績。</div>
         </div>
       </div>
     </div>
@@ -1664,6 +1691,8 @@
     let gameRawQuestions = [];
     let gameCurrentItem = null;
     let gameScore = 0, gameCorrect = 0, gameStreak = 0, gameTimeLeft = 120, gameTimerInterval = null, gameIsPlaying = false, gameIsComposing = false;
+    // 防複製貼上：違規次數與星星資格（3 次取消本次星星資格）
+    let gamePasteCount = 0, gamePasteDisqualified = false, gameLastInputValue = '', gameJustComposedAt = 0;
     let currentStudentObj = null;
     let maxStateReached = "正常狀態";
 
@@ -1772,7 +1801,7 @@
     };
 
 
-    // ===== v8.7.0 學生 OpenID 單一登入 =====
+    // ===== v8.8.0 學生 OpenID 單一登入 =====
 
     function saveStudentAuthSettings() {
       const cfg = Object.assign({}, currentFeaturesConfig, {
@@ -2307,8 +2336,12 @@
         document.getElementById('coinAddQuiz2Input').value = settings.quiz2Coin || 2;
       }
       if (document.getElementById('coinAddQuiz3Input')) {
-        document.getElementById('coinAddQuiz3Input').value = settings.quiz3Coin || 1;
+        document.getElementById('coinAddQuiz3Input').value = settings.quiz3Coin !== undefined ? settings.quiz3Coin : 1;
       }
+      if (document.getElementById('coinAddQuizOtherInput')) {
+        document.getElementById('coinAddQuizOtherInput').value = settings.quizOtherCoin !== undefined ? settings.quizOtherCoin : 1;
+      }
+      document.querySelectorAll('input[name="coinModeRadio"]').forEach(r => { r.checked = (r.value === (settings.coinMode || 'score')); });
     }
 
     function saveCoinRewardSettingsFromUi() {
@@ -2316,13 +2349,14 @@
         coinStartWeek: Number(document.getElementById('coinStartWeekSelect').value) || 1,
         quizPenaltyScore: Number(document.getElementById('quizPenaltyScoreInput').value) || 0.5,
         quizPenaltyCoin: Number(document.getElementById('quizPenaltyCoinInput').value) || 0.5,
-        checkInCoin: Number(document.getElementById('coinAddCheckInInput').value) || 1,
-        bookCoin: Number(document.getElementById('coinAddBookInput').value) || 1,
-        typingCoin: Number(document.getElementById('coinAddTypingInput').value) || 1,
-        quiz1Coin: Number(document.getElementById('coinAddQuiz1Input').value) || 3,
-        quiz2Coin: Number(document.getElementById('coinAddQuiz2Input').value) || 2,
-        quiz3Coin: Number(document.getElementById('coinAddQuiz3Input').value) || 1,
-        quizOtherCoin: 1
+        checkInCoin: Number(document.getElementById('coinAddCheckInInput').value) || 0,
+        bookCoin: Number(document.getElementById('coinAddBookInput').value) || 0,
+        typingCoin: Number(document.getElementById('coinAddTypingInput').value) || 0,
+        quiz1Coin: Number(document.getElementById('coinAddQuiz1Input').value) || 0,
+        quiz2Coin: Number(document.getElementById('coinAddQuiz2Input').value) || 0,
+        quiz3Coin: Number(document.getElementById('coinAddQuiz3Input').value) || 0,
+        quizOtherCoin: Number(document.getElementById('coinAddQuizOtherInput').value) || 0,
+        coinMode: (document.querySelector('input[name="coinModeRadio"]:checked') || {}).value || 'score'
       };
 
       showToast("正在儲存金幣活動與加分規則設定...");
@@ -3161,22 +3195,81 @@
       if (elem) elem.classList.remove('show');
     }
 
+    // 🚫 防複製貼上：記錄違規、警告，3 次取消本次挑戰星星資格
+    function handlePasteViolation(reason) {
+      if (!gameIsPlaying) return;
+      gamePasteCount++;
+      const gInput = document.getElementById('gameInput');
+      gInput.value = '';
+      gameLastInputValue = '';
+      gInput.classList.add('input-wrong');
+      setTimeout(() => { gInput.classList.remove('input-wrong'); }, 400);
+      const status = document.getElementById('gameUploadStatus');
+      if (gamePasteCount >= 3) {
+        gamePasteDisqualified = true;
+        const msg = '🚫 已偵測到 ' + gamePasteCount + ' 次複製貼上，本次挑戰取消星星加分資格，請用鍵盤一個字一個字打！';
+        if (status) { status.style.color = '#e11d48'; status.innerText = msg; }
+        if (typeof showToast === 'function') showToast(msg);
+      } else {
+        const msg = '⚠️ 不可以複製貼上唷！請用鍵盤打字（第 ' + gamePasteCount + ' 次，滿 3 次取消星星資格）';
+        if (status) { status.style.color = '#e11d48'; status.innerText = msg; }
+        if (typeof showToast === 'function') showToast(msg);
+      }
+      gInput.focus();
+    }
+
     function setupGameInputListeners() {
       const gInput = document.getElementById('gameInput');
+      const displayBox = document.getElementById('typingDisplayBox');
       gInput.addEventListener('compositionstart', () => { gameIsComposing = true; });
-      gInput.addEventListener('compositionend', () => { gameIsComposing = false; checkInPageAnswer(false); });
+      gInput.addEventListener('compositionend', () => {
+        gameIsComposing = false;
+        gameJustComposedAt = Date.now();
+        checkInPageAnswer(false);
+        gameLastInputValue = gInput.value;
+      });
       gInput.addEventListener('keydown', (e) => {
         if (!gameIsPlaying) return;
+        // 攔截 Ctrl/Cmd + V（貼上）、C（複製）、X（剪下）
+        if ((e.ctrlKey || e.metaKey) && ['v', 'c', 'x'].includes(String(e.key).toLowerCase())) {
+          e.preventDefault();
+          if (String(e.key).toLowerCase() === 'v') handlePasteViolation('keydown-paste');
+          return;
+        }
         if (e.key === 'Enter') {
           checkInPageAnswer(true);
         }
       });
+      // 輸入框禁止貼上 / 拖放 / 右鍵選單
+      gInput.addEventListener('paste', (e) => { e.preventDefault(); handlePasteViolation('paste'); });
+      gInput.addEventListener('drop', (e) => { e.preventDefault(); handlePasteViolation('drop'); });
+      gInput.addEventListener('dragover', (e) => { e.preventDefault(); });
+      gInput.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+      gInput.addEventListener('copy', (e) => { e.preventDefault(); });
+      gInput.addEventListener('cut', (e) => { e.preventDefault(); });
+      // 偵測一次跳增 >1 字（非注音組字）＝貼上或自動填入
+      gInput.addEventListener('input', (e) => {
+        const val = gInput.value;
+        const composing = gameIsComposing || e.isComposing || (Date.now() - gameJustComposedAt < 80);
+        if (!composing && gameIsPlaying && val.length - gameLastInputValue.length > 1) {
+          handlePasteViolation('multi-char-input');
+          return;
+        }
+        gameLastInputValue = val;
+      });
+      // 題目區禁止複製 / 剪下 / 右鍵 / 拖曳選取
+      if (displayBox) {
+        ['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(ev => {
+          displayBox.addEventListener(ev, (e) => { e.preventDefault(); });
+        });
+      }
     }
 
     function startInPageGame() {
       if (!currentStudentObj) return alert("請先於上方選擇您的【座號與姓名】！");
 
       gameScore = 0; gameCorrect = 0; gameStreak = 0;
+      gamePasteCount = 0; gamePasteDisqualified = false; gameLastInputValue = '';
       maxStateReached = "正常狀態";
       gameTimeLeft = parseInt(document.getElementById('gameTimeSelect').value, 10);
       gameIsPlaying = true;
@@ -3216,6 +3309,7 @@
       document.getElementById('gameWord').innerText = gameCurrentItem.word;
       document.getElementById('gameZhuyin').innerText = gameCurrentItem.zhuyin;
       document.getElementById('gameInput').value = '';
+      gameLastInputValue = '';
     }
 
     // ⭐ 答題邏輯重構：若輸入錯誤，按 Enter 亦換下一題（重置連擊數、不加分）
@@ -3305,15 +3399,17 @@
       // 檢查學生是否已簽到
       const list = classCache[currentClass] || [];
       const student = list.find(s => Number(s.studentNo) === Number(currentStudentObj.seatNo));
-      const hasCheckedIn = student ? !!student.status1_attend : false;
+      const hasCheckedIn = (student ? !!student.status1_attend : false) && !gamePasteDisqualified;
 
       google.script.run.withSuccessHandler(res => {
-        document.getElementById('gameUploadStatus').innerText = (res && res.message) ? res.message : String(res);
+        document.getElementById('gameUploadStatus').innerText = gamePasteDisqualified
+          ? '🚫 本次挑戰偵測到 ' + gamePasteCount + ' 次複製貼上，取消星星加分資格。成績已存檔，下次請用鍵盤打字唷！'
+          : ((res && res.message) ? res.message : String(res));
         updateStudentStatusNoticeBoard();
         loadAdminClassDataSilent();
       }).withFailureHandler(err => {
         document.getElementById('gameUploadStatus').innerText = '⚠️ 成績同步失敗，請告訴老師：' + (err && err.message ? err.message : err);
-      }).saveTypingScore(currentClass, currentStudentObj.seatNo, currentStudentObj.name, catName, gameScore, wpm, 100, maxStateReached, hasCheckedIn);
+      }).saveTypingScore(currentClass, currentStudentObj.seatNo, currentStudentObj.name, catName, gameScore, wpm, 100, maxStateReached, hasCheckedIn, gamePasteDisqualified);
 
       document.getElementById('gameStartBtn').style.display = 'inline-block';
       document.getElementById('gameStartBtn').innerText = `🚀 立馬挑戰`;

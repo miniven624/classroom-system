@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>清水國小電腦教室｜打字指法小幫手（原型）</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:"Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#fff7fb,#eaf4ff);color:#333;margin:0;padding:clamp(10px,2vw,24px);font-size:clamp(14px,12px + .26vw,17px);line-height:1.6}
+.wrap{width:min(96vw,1500px);margin:auto}
+.card{background:#fff;border-radius:24px;padding:clamp(16px,2.5vw,32px);box-shadow:0 8px 32px #0002;margin-bottom:16px}
+h1{font-size:clamp(24px,3vw,36px);margin:0 0 6px}
+.sub{color:#666}
+.privacy{background:#fff7e6;border:2px solid #f5c542;border-radius:16px;padding:14px 18px}
+.privacy b{color:#9a6a00}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.stage{position:relative;background:#222;border-radius:18px;overflow:hidden;aspect-ratio:4/3}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.hint{position:absolute;left:10px;bottom:10px;background:#000a;color:#fff;border-radius:10px;padding:4px 12px;font-size:14px}
+.btn{display:inline-block;border:0;cursor:pointer;background:#e75480;color:#fff;font-size:clamp(18px,2vw,24px);font-weight:900;padding:14px 28px;border-radius:16px;margin:8px 8px 8px 0}
+.btn:disabled{background:#ccc;cursor:not-allowed}
+.btn.stop{background:#888}
+.stat{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.stat div{flex:1;min-width:110px;background:#f4f8ff;border-radius:14px;text-align:center;padding:10px}
+.stat b{display:block;font-size:clamp(22px,2.6vw,32px)}
+#verdict{border-radius:16px;padding:14px 18px;font-size:clamp(18px,2.2vw,26px);font-weight:900;text-align:center;background:#eee}
+#verdict.good{background:#e3f9e5;color:#137333}
+#verdict.warn{background:#fff3cd;color:#9a6a00}
+#verdict.bad{background:#fde8e8;color:#b3261e}
+.bar{height:18px;background:#eee;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f5c542,#2ecc71);transition:width .4s}
+input[type=text]{width:100%;font-size:20px;padding:12px;border:2px solid #ccd;border-radius:12px}
+label.consent{display:flex;gap:10px;align-items:flex-start;background:#f4f8ff;border-radius:14px;padding:12px;margin:12px 0;cursor:pointer}
+small{color:#777}
+</style></head>
+<body><div class="wrap">
+<div class="card">
+<h1>🖐️ 打字指法小幫手（原型測試）</h1>
+<p class="sub">把鏡頭對著鍵盤和雙手，系統會看你的手指有沒有一起合作打字，還是只有一根手指在忙（一指神功）。</p>
+<div class="privacy"><b>🔒 隱私說明（請老師先讀）：</b>
+影像只在這台電腦的瀏覽器裡即時運算，<b>不上傳、不錄影、不存檔</b>，關掉頁面就消失。
+正式使用前請先取得學校與家長同意，並讓學生知道鏡頭用途；這是提醒工具，<b>不建議扣分</b>。</div>
+<label class="consent"><input type="checkbox" id="consent" style="width:22px;height:22px;margin-top:4px">
+<span>我了解影像只在本機運算、不上傳不存檔，並已取得使用同意，現在開啟鏡頭測試。</span></label>
+<button class="btn" id="startBtn" disabled>📷 開啟鏡頭</button>
+<button class="btn stop" id="stopBtn" disabled>⏹ 停止</button>
+<span id="loadMsg"></span>
+</div>
+
+<div class="grid">
+<div class="card">
+<div class="stage">
+<video id="video" autoplay playsinline muted></video>
+<canvas id="canvas"></canvas>
+<div class="hint">請把鏡頭往下照到鍵盤＋雙手，兩隻手都要入鏡</div>
+</div>
+<p><small>小提醒：一般螢幕上方 webcam 照不到鍵盤，需要把鏡頭往下傾斜，或用外接鏡頭架在鍵盤上方斜照。</small></p>
+<label>✏️ 練習打字區（邊打邊看右邊指法評分）</label>
+<input type="text" id="practice" placeholder="在這裡練習打字…" autocomplete="off">
+</div>
+
+<div class="card">
+<div id="verdict">尚未開啟鏡頭</div>
+<div class="stat">
+<div>偵測到的手<b id="hands">0</b></div>
+<div>活動中的手指<b id="activeFingers">0</b></div>
+<div>指法分數<b id="score">–</b></div>
+</div>
+<div class="bar"><i id="scoreBar"></i></div>
+<div class="stat">
+<div>雙手合作時間<b id="goodPct">–</b></div>
+<div>疑似一指神功<b id="badPct">–</b></div>
+<div>按鍵次數<b id="keys">0</b></div>
+</div>
+<p id="detail"><small>判斷方式：最近 3 秒內，每根指尖移動距離夠多算「活動中」。
+雙手入鏡＋4 根以上手指活動＝好指法；長時間只有 1 根手指活動＝疑似一指神功。</small></p>
+</div>
+</div>
+</div>
+
+<script type="module">
+import { FilesetResolver, HandLandmarker } from
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.mjs";
+
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
+const TIPS = [4, 8, 12, 16, 20];                 // 五指指尖 landmark 編號
+const CONNECTIONS = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let landmarker = null, stream = null, running = false, lastVideoTime = -1;
+let tipHistory = [];        // {t, hands:[ [ {x,y} x5 ], ... ]}
+let goodMs = 0, badMs = 0, seenMs = 0, lastTick = 0, keyCount = 0;
+
+$('consent').addEventListener('change', e => $('startBtn').disabled = !e.target.checked);
+$('practice').addEventListener('keydown', () => $('keys').textContent = ++keyCount);
+
+async function initModel() {
+  if (landmarker) return;
+  $('loadMsg').textContent = '載入手指偵測模型中（第一次約需下載幾 MB）…';
+  const vision = await FilesetResolver.forVisionTasks(
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm");
+  const opts = delegate => ({
+    baseOptions: {
+      modelAssetPath: "https://storage.googleapis.com/mediapipe-tasks/hand_landmarker/hand_landmarker.task",
+      delegate
+    },
+    runningMode: "VIDEO", numHands: 2,
+    minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  try { landmarker = await HandLandmarker.createFromOptions(vision, opts("GPU")); }
+  catch (e) { landmarker = await HandLandmarker.createFromOptions(vision, opts("CPU")); }
+  $('loadMsg').textContent = '';
+}
+
+$('startBtn').addEventListener('click', async () => {
+  try {
+    await initModel();
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" }, audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    running = true; lastTick = performance.now();
+    $('startBtn').disabled = true; $('stopBtn').disabled = false;
+    requestAnimationFrame(loop);
+  } catch (e) {
+    $('verdict').textContent = '⚠️ 開不了鏡頭：' + e.message;
+    $('verdict').className = 'bad';
+  }
+});
+
+$('stopBtn').addEventListener('click', () => {
+  running = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  $('startBtn').disabled = false; $('stopBtn').disabled = true;
+  $('verdict').textContent = '已停止，影像沒有被保存';
+  $('verdict').className = '';
+});
+
+function drawSkeleton(hands) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const hand of hands) {
+    ctx.strokeStyle = '#2ecc71'; ctx.lineWidth = 3;
+    for (const [a, b] of CONNECTIONS) {
+      ctx.beginPath();
+      ctx.moveTo(hand[a].x * canvas.width, hand[a].y * canvas.height);
+      ctx.lineTo(hand[b].x * canvas.width, hand[b].y * canvas.height);
+      ctx.stroke();
+    }
+    for (const i of TIPS) {
+      ctx.fillStyle = '#e75480';
+      ctx.beginPath();
+      ctx.arc(hand[i].x * canvas.width, hand[i].y * canvas.height, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+// 最近 3 秒：每根指尖的累積移動距離（以畫面寬度比例計）
+function activeFingerCount(now) {
+  tipHistory = tipHistory.filter(f => now - f.t <= 3000);
+  if (tipHistory.length < 5) return 0;
+  const travel = {};   // "handIdx-tipIdx" -> 累積距離
+  for (let f = 1; f < tipHistory.length; f++) {
+    const prev = tipHistory[f - 1].hands, cur = tipHistory[f].hands;
+    for (let h = 0; h < Math.min(prev.length, cur.length); h++) {
+      for (let i = 0; i < 5; i++) {
+        const dx = cur[h][i].x - prev[h][i].x, dy = cur[h][i].y - prev[h][i].y;
+        const d = Math.hypot(dx, dy);
+        if (d > 0.002 && d < 0.08) {           // 濾掉抖動與跳幀
+          const k = h + '-' + i;
+          travel[k] = (travel[k] || 0) + d;
+        }
+      }
+    }
+  }
+  return Object.values(travel).filter(v => v > 0.06).length;
+}
+
+function loop() {
+  if (!running) return;
+  const now = performance.now();
+  if (video.currentTime !== lastVideoTime && video.readyState >= 2) {
+    lastVideoTime = video.currentTime;
+    const result = landmarker.detectForVideo(video, now);
+    const hands = result.landmarks || [];
+    drawSkeleton(hands);
+    tipHistory.push({ t: now, hands: hands.map(h => TIPS.map(i => ({ x: h[i].x, y: h[i].y }))) });
+
+    const active = activeFingerCount(now);
+    const dt = now - lastTick; lastTick = now;
+    let score = null, text = '', cls = '';
+    if (hands.length === 0) {
+      text = '👀 還沒看到手，請把雙手放到鍵盤上入鏡'; cls = 'warn';
+    } else if (hands.length === 1) {
+      text = '✋ 只看到一隻手，另一隻手也要放上鍵盤唷'; cls = 'warn';
+      score = Math.min(40, active * 10);
+      seenMs += dt; if (active <= 1) badMs += dt;
+    } else if (active >= 4) {
+      text = '🌟 雙手多指合作，好指法！'; cls = 'good';
+      score = Math.min(100, 60 + active * 5);
+      seenMs += dt; goodMs += dt;
+    } else if (active <= 1) {
+      text = '☝️ 疑似一指神功：讓其他手指也一起幫忙'; cls = 'bad';
+      score = 20;
+      seenMs += dt; badMs += dt;
+    } else {
+      text = '🙂 有在用多根手指，再多讓幾根手指參與'; cls = 'warn';
+      score = 40 + active * 10;
+      seenMs += dt;
+    }
+    $('hands').textContent = hands.length;
+    $('activeFingers').textContent = active;
+    $('score').textContent = score === null ? '–' : score;
+    $('scoreBar').style.width = (score || 0) + '%';
+    $('goodPct').textContent = seenMs ? Math.round(goodMs / seenMs * 100) + '%' : '–';
+    $('badPct').textContent = seenMs ? Math.round(badMs / seenMs * 100) + '%' : '–';
+    const v = $('verdict'); v.textContent = text; v.className = cls;
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+</body></html>
