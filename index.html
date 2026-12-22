@@ -23,7 +23,7 @@
               fetch(GAS_EXEC_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ fn: String(prop), args: args, teacherToken: token }),
+                body: JSON.stringify({ fn: String(prop), args: args, teacherToken: token, studentToken: (function(){ try { return sessionStorage.getItem('studentToken') || ''; } catch(e){ return ''; } })() }),
                 redirect: 'follow'
               }).then(function (r) { return r.text(); }).then(function (txt) {
                 var data;
@@ -996,6 +996,11 @@
       <button id="mainTabBtn_teacher" class="main-tab-btn" onclick="requestTeacherAccess()">
         👩‍🏫 教師端 🔒
       </button>
+      <span id="studentLoginArea" style="margin-left:auto; align-self:center;">
+        <button id="studentLoginBtn" onclick="studentOpenIdLogin()" style="background:#2563eb;color:white;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">🎒 學生單一登入</button>
+        <button id="studentBindBtn" onclick="bindMySeat()" style="display:none;background:#f59e0b;color:white;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">📌 綁定我的座號</button>
+        <span id="studentLoginInfo" style="font-weight:bold;color:#065f46;"></span>
+      </span>
     </div>
 
     <!-- ===================== 學生端 ===================== -->
@@ -1006,7 +1011,7 @@
         <button class="student-subtab-btn active" id="stuSubBtn_attend" onclick="switchStudentSubTab('attend')">📋 簽到 / 打字 / 搶答活動</button>
         <button class="student-subtab-btn" id="stuSubBtn_submit" onclick="switchStudentSubTab('submit')">📤 繳交作業</button>
         <button class="student-subtab-btn" id="stuSubBtn_shop" onclick="switchStudentSubTab('shop')">🛍️ 獎勵商城</button>
-        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.6.1</span>
+        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.7.0</span>
       </div>
 
       <!-- 子頁 1：簽到 / 打字 / 搶答活動 -->
@@ -1076,7 +1081,7 @@
 
         <!-- 內頁直列說明卡片 -->
         <div id="inlineHelpCard" style="display:none; background:#f8fafc; padding:18px; border-radius:14px; border:2px solid #cbd5e1;">
-          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.6.1</span></h4>
+          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.7.0</span></h4>
           <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#334155;">
             <div style="background:#e0f2fe; padding:12px; border-radius:10px;">
               <b>🟢🔵🔴🍊🟣 狀態燈號圖示說明：</b><br>
@@ -1244,6 +1249,16 @@
         <div id="adminSubTab_score" class="admin-subtab-content">
           <h4 style="margin-top: 0; color: #2c3e50; margin-bottom: 8px;">📊 成績與報表（看成績、匯出，不在這裡改規則）</h4>
 
+          <div style="background:#eff6ff;border:1.5px solid #93c5fd;border-radius:10px;padding:12px;margin-bottom:12px;">
+            <b>🎒 學生單一登入</b>
+            <label style="margin-left:12px;">身分檢查：
+              <select id="studentAuthModeSelect">
+                <option value="warn">先警告不擋（相容期）</option>
+                <option value="enforce">強制登入才能操作</option>
+              </select></label>
+            <label style="margin-left:12px;"><input type="checkbox" id="allowManualSelectChk" checked> 允許手動選座號（備援）</label>
+            <button style="margin-left:12px;background:#2563eb;color:white;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;cursor:pointer;" onclick="saveStudentAuthSettings()">💾 儲存</button>
+          </div>
           <div class="four-inline-subtab-header">
             <button class="four-inline-btn active" id="fourBtn_termReport" onclick="switchFourInlineTab('termReport')">📑 期末總成績</button>
             <button class="four-inline-btn" id="fourBtn_typingStats" onclick="switchFourInlineTab('typingStats')">📊 打字成績紀錄</button>
@@ -1625,6 +1640,7 @@
     let currentLockConfig = null;
     let quizRulesConfigObj = { rules: [], baseBonus: 0.5 };
     let globalStudentsMap = {};
+    let currentFeaturesConfig = {};
 
     let gameRawQuestions = [];
     let gameCurrentItem = null;
@@ -1682,6 +1698,18 @@
           }
         }
 
+        if (data.featuresConfig) {
+          currentFeaturesConfig = data.featuresConfig;
+          const modeSel = document.getElementById('studentAuthModeSelect');
+          if (modeSel) modeSel.value = data.featuresConfig.studentAuthMode || 'warn';
+          const manualChk = document.getElementById('allowManualSelectChk');
+          if (manualChk) manualChk.checked = data.featuresConfig.allowManualSelect !== false;
+        }
+        if (data.featuresConfig && data.featuresConfig.allowManualSelect === false) {
+          document.getElementById('classSelect').disabled = true;
+          document.getElementById('studentSelfSelect').disabled = true;
+        }
+        handleOpenIdReturn();
         if (isParamAdmin) {
           switchMainTab('admin');
           if (!isTeacherUnlocked) {
@@ -1723,6 +1751,93 @@
         }, 3500);
       }
     };
+
+
+    // ===== v8.7.0 學生 OpenID 單一登入 =====
+
+    function saveStudentAuthSettings() {
+      const cfg = Object.assign({}, currentFeaturesConfig, {
+        studentAuthMode: document.getElementById('studentAuthModeSelect').value,
+        allowManualSelect: document.getElementById('allowManualSelectChk').checked
+      });
+      google.script.run.withSuccessHandler(msg => { currentFeaturesConfig = cfg; showToast(msg); })
+        .withFailureHandler(err => alert('⚠️ ' + err.message)).saveFeaturesToggleConfig(cfg);
+    }
+    function studentOpenIdLogin() {
+      const u = new URL('https://openid.ntpc.edu.tw/OpenId/Provider');
+      const q = { 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup',
+        'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select',
+        'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select',
+        'openid.return_to': location.origin + location.pathname, 'openid.realm': location.origin,
+        'openid.ns.sreg': 'http://openid.net/extensions/sreg/1.1',
+        'openid.sreg.required': 'nickname,fullname,email,postcode,country,language,timezone' };
+      Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
+      location.href = u;
+    }
+    function applyStudentIdentity(id, autoCheckIn) {
+      const classSelect = document.getElementById('classSelect');
+      if (![...classSelect.options].some(o => o.value === String(id.cls))) {
+        alert('名冊裡找不到你的班級 ' + id.cls + '，請告訴老師'); return;
+      }
+      classSelect.value = String(id.cls);
+      switchStudentClass();
+      const selfSelect = document.getElementById('studentSelfSelect');
+      const opt = [...selfSelect.options].find(o => {
+        try { return Number(JSON.parse(o.value).seatNo) === Number(id.seat); } catch (e) { return false; }
+      });
+      if (opt) { selfSelect.value = opt.value; onStudentSelectChange(); }
+      document.getElementById('studentLoginBtn').style.display = 'none';
+      document.getElementById('studentBindBtn').style.display = 'none';
+      document.getElementById('studentLoginInfo').innerHTML =
+        '🎒 ' + id.cls + '班 ' + id.seat + '號 ' + id.name +
+        ' <button onclick="studentLogout()" style="border:none;background:#e2e8f0;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:bold;">登出</button>';
+      if (autoCheckIn) doSelfCheckIn();
+    }
+    function studentLogout() {
+      sessionStorage.removeItem('studentToken');
+      sessionStorage.removeItem('studentIdentity');
+      location.reload();
+    }
+    function saveStudentSession(res, autoCheckIn) {
+      sessionStorage.setItem('studentToken', res.token);
+      sessionStorage.setItem('studentIdentity', JSON.stringify({ cls: res.cls, seat: res.seat, name: res.name }));
+      showToast(res.message);
+      applyStudentIdentity(res, autoCheckIn);
+    }
+    function handleOpenIdReturn() {
+      const p = new URLSearchParams(location.search);
+      if (p.get('openid.mode') === 'id_res') {
+        const params = {};
+        p.forEach((v, k) => { params[k] = v; });
+        history.replaceState({}, '', location.pathname);
+        showToast('單一登入驗證中...');
+        google.script.run.withSuccessHandler(res => {
+          if (res.bound) { saveStudentSession(res, true); }
+          else {
+            sessionStorage.setItem('openIdPending', res.pendingToken);
+            document.getElementById('studentBindBtn').style.display = 'inline-block';
+            alert('👋 ' + (res.fullname || '同學') + '，第一次登入請先在上方選擇你的【班級】與【座號姓名】，再按右上角【📌 綁定我的座號】，之後登入就會自動帶入唷！');
+          }
+        }).withFailureHandler(err => alert('⚠️ ' + err.message)).verifyOpenIdLogin(params);
+        return;
+      }
+      const saved = sessionStorage.getItem('studentIdentity');
+      if (saved && sessionStorage.getItem('studentToken')) {
+        try { applyStudentIdentity(JSON.parse(saved), false); } catch (e) {}
+      }
+    }
+    function bindMySeat() {
+      const pending = sessionStorage.getItem('openIdPending');
+      const select = document.getElementById('studentSelfSelect');
+      if (!pending) return alert('請先按【學生單一登入】');
+      if (!select.value) return alert('請先選擇你的班級與座號姓名');
+      const std = JSON.parse(select.value);
+      google.script.run.withSuccessHandler(res => {
+        sessionStorage.removeItem('openIdPending');
+        saveStudentSession(res, true);
+      }).withFailureHandler(err => alert('⚠️ ' + err.message))
+        .bindOpenIdToStudent(pending, currentClass, std.seatNo);
+    }
 
     function convertGoogleDriveUrl(url) {
       if (!url) return "";
