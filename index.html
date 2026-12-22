@@ -70,12 +70,12 @@
     }
 
     .main-container {
-      max-width: 1280px;
+      width: min(96vw, 1500px);
       margin: 0 auto;
-      padding: 0 12px 16px 12px;
+      padding: 0 clamp(6px, 0.8vw, 14px) clamp(10px, 1vw, 18px);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: clamp(6px, 0.7vw, 12px);
     }
 
     .unified-top-bar {
@@ -795,21 +795,40 @@
       align-items: center;
     }
 
-    /* 桌機大字版（2026-12-21 惠文回饋：1920 桌機字太小） */
-    @media (min-width: 1200px) {
-      html { font-size: 20px; }
-      .main-container { max-width: 1680px; }
-      .top-bar-section label, .seat-label { font-size: 19px; }
-      .top-bar-section select, .teacher-action-bar select { font-size: 18px; padding: 10px 16px; }
-      button, .btn, select, input { font-size: 19px !important; }
-      .top-bar-section, .nav-tabs, .tab-btn { font-size: 19px; }
-      .student-name-bold { font-size: 19px; }
-      .score-badge { font-size: 17px; }
-      .schedule-table, .stats-table, .report-table, .layout-grid-table, .rule-table { font-size: 17px; }
-      .typing-banner { font-size: 1.5rem; }
-      .target-word { font-size: 4rem; }
-      .target-zhuyin { font-size: 2.5rem; }
-      .type-input { font-size: 2.2rem; }
+    /* 配合載具自動縮放（2026-12-22 惠文共同原則）
+       基準：學生電腦教室 24 吋 1920×1080；不用 32 吋桌面大字版。
+       字體/間距流動尺寸：1920 約 17px、1366 約 15.5px、手機約 14px。 */
+    html { font-size: clamp(14px, 12px + 0.26vw, 17px); }
+    .top-bar-section label, .seat-label { font-size: clamp(13px, 11px + 0.3vw, 16px); }
+    .top-bar-section select, .teacher-action-bar select {
+      font-size: clamp(13px, 11px + 0.3vw, 16px);
+      padding: clamp(6px, 0.5vw, 10px) clamp(8px, 0.9vw, 16px);
+      max-width: 100%;
+    }
+    button, .btn, select, input { font-size: clamp(13px, 11px + 0.3vw, 16px) !important; }
+    .top-bar-section, .nav-tabs, .tab-btn { font-size: clamp(13px, 11px + 0.3vw, 16px); }
+    .student-name-bold { font-size: clamp(13px, 11px + 0.35vw, 17px); }
+    .score-badge { font-size: clamp(12px, 10px + 0.3vw, 15px); }
+    .schedule-table, .stats-table, .report-table, .layout-grid-table, .rule-table {
+      font-size: clamp(12px, 10.5px + 0.25vw, 15px);
+    }
+    .typing-banner { font-size: clamp(1rem, 0.7rem + 0.9vw, 1.35rem); }
+    .target-word { font-size: clamp(2rem, 1.2rem + 2.6vw, 3.6rem); }
+    .target-zhuyin { font-size: clamp(1.3rem, 0.9rem + 1.4vw, 2.2rem); }
+    .type-input { font-size: clamp(1.2rem, 0.9rem + 1.2vw, 2rem); width: min(85%, 720px); }
+    .unified-top-bar { padding: clamp(6px, 0.7vw, 12px) clamp(8px, 1vw, 16px); gap: clamp(6px, 0.8vw, 12px); }
+    img, video, canvas { max-width: 100%; height: auto; }
+
+    /* 手機/窄寬：不橫向溢出，表格可橫捲、控制列換行 */
+    @media (max-width: 640px) {
+      .main-container { width: 98vw; }
+      .top-bar-section { flex-wrap: wrap; }
+      .top-bar-section select { flex: 1 1 40%; min-width: 0; }
+      .schedule-table, .stats-table, .report-table, .layout-grid-table, .rule-table {
+        display: block; overflow-x: auto; white-space: nowrap;
+      }
+      .modal-content { width: 94vw; padding: 14px; }
+      .sticker-print-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
