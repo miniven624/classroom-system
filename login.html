@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>清水國小電腦教室｜學生單一登入</title>
+<style>
+*{box-sizing:border-box}body{font-family:"Microsoft JhengHei",sans-serif;background:linear-gradient(160deg,#fff7fb,#eaf4ff);color:#333;margin:0;padding:24px;font-size:20px;line-height:1.6;min-height:100vh}
+.card{max-width:720px;margin:6vh auto;background:#fff;border-radius:28px;padding:36px;box-shadow:0 8px 32px #0002;text-align:center}
+h1{font-size:36px;margin:0 0 8px}.sub{color:#666;font-size:19px}
+.btn{display:block;text-align:center;background:#e75480;color:#fff;text-decoration:none;font-size:28px;font-weight:900;padding:20px;border-radius:18px;margin:28px 0;box-shadow:0 4px 14px #e7548055}
+.btn2{display:block;text-align:center;background:#2ecc71;color:#fff;text-decoration:none;font-size:24px;font-weight:900;padding:16px;border-radius:16px;margin:16px 0}
+.note{background:#eaf4ff;border-radius:14px;padding:14px;font-size:17px;text-align:left}
+table{width:100%;border-collapse:collapse;text-align:left}td{border-bottom:1px solid #eee;padding:12px;word-break:break-all}td:first-child{width:34%;font-weight:700;color:#b03a5b}
+.cat{font-size:56px}
+</style></head>
+<body><div class="card">
+<div class="cat">🐱</div>
+<h1>🌼 學生單一登入</h1>
+<p class="sub">清水國小電腦教室管理系統<br>用你的校務帳號登入，系統會自動知道你是幾班幾號唷！</p>
+<a class="btn" id="login" href="#">🎒 用校務帳號登入</a>
+<p class="note">密碼只在教育局頁面輸入，這個頁面不會收到、也不會保存你的密碼。</p>
+<div id="result"></div>
+</div>
+<script>
+const returnTo=location.origin+location.pathname;
+const fields='nickname,fullname,email,postcode,country,language,timezone';
+const p=new URLSearchParams({'openid.ns':'http://specs.openid.net/auth/2.0','openid.mode':'checkid_setup','openid.claimed_id':'http://specs.openid.net/auth/2.0/identifier_select','openid.identity':'http://specs.openid.net/auth/2.0/identifier_select','openid.return_to':returnTo,'openid.realm':location.origin,'openid.ns.sreg':'http://openid.net/extensions/sreg/1.1','openid.sreg.required':fields});
+document.getElementById('login').href='https://openid.ntpc.edu.tw/OpenId/Provider?'+p.toString();
+const q=new URLSearchParams(location.search);
+if(q.get('openid.mode')){
+  // 把登入參數交給主系統處理綁定與簽到
+  const labels={'openid.sreg.fullname':'姓名','openid.sreg.nickname':'暱稱','openid.sreg.email':'校務信箱','openid.sreg.postcode':'識別碼','openid.sreg.country':'單位／學校','openid.sreg.language':'年班座號','openid.sreg.timezone':'身分資訊','openid.mode':'回傳狀態'};
+  let rows='';
+  for(const [k,label] of Object.entries(labels)){let v=q.get(k);if(v){if(k.includes('email')||k.includes('postcode'))v=v.slice(0,2)+'•••'+v.slice(-2);rows+='<tr><td>'+label+'</td><td>'+v.replace(/[<>&"]/g,'')+'</td></tr>';}}
+  const sysUrl='index.html?'+q.toString();
+  document.getElementById('result').innerHTML='<h2>✅ 登入成功！</h2><table>'+rows+'</table><a class="btn2" href="'+sysUrl+'">🚀 進入電腦教室系統（自動簽到）</a><p class="note">第一次使用請截圖給老師確認欄位，之後登入就會直接進系統。</p>';
+  document.getElementById('login').style.display='none';
+}
+</script></body></html>
