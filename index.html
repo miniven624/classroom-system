@@ -34,6 +34,9 @@
                   if (success) success(!!data.result.valid);
                   return;
                 }
+                if (String(prop) === 'verifyTeacherOpenIdLogin' && data.result && typeof data.result === 'object') {
+                  if (data.result.token) { try { sessionStorage.setItem('teacherToken', data.result.token); } catch (e) {} }
+                }
                 if (success) success(data.result);
               }).catch(function (err) {
                 if (failure) failure(err);
@@ -1022,7 +1025,11 @@
       <button id="mainTabBtn_teacher" class="main-tab-btn" onclick="requestTeacherAccess()">
         👩‍🏫 教師端 🔒
       </button>
-      <span id="studentLoginArea" style="margin-left:auto; align-self:center;">
+      <span id="teacherLoginArea" style="margin-left:auto; align-self:center;">
+        <button id="teacherLoginBtn" onclick="teacherOpenIdLogin()" style="background:#7c3aed;color:white;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">👩‍🏫 老師單一登入</button>
+        <span id="teacherLoginInfo" style="font-weight:bold;color:#5b21b6;"></span>
+      </span>
+      <span id="studentLoginArea" style="align-self:center;">
         <button id="studentLoginBtn" onclick="studentOpenIdLogin()" style="background:#2563eb;color:white;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">🎒 學生單一登入</button>
         <button id="studentBindBtn" onclick="bindMySeat()" style="display:none;background:#f59e0b;color:white;border:none;padding:8px 16px;border-radius:8px;font-weight:bold;cursor:pointer;">📌 綁定我的座號</button>
         <span id="studentLoginInfo" style="font-weight:bold;color:#065f46;"></span>
@@ -1037,7 +1044,7 @@
         <button class="student-subtab-btn active" id="stuSubBtn_attend" onclick="switchStudentSubTab('attend')">📋 簽到 / 打字 / 搶答活動</button>
         <button class="student-subtab-btn" id="stuSubBtn_submit" onclick="switchStudentSubTab('submit')">📤 繳交作業</button>
         <button class="student-subtab-btn" id="stuSubBtn_shop" onclick="switchStudentSubTab('shop')">🛍️ 獎勵商城</button>
-        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.8.0</span>
+        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.9.0</span>
       </div>
 
       <!-- 子頁 1：簽到 / 打字 / 搶答活動 -->
@@ -1107,7 +1114,7 @@
 
         <!-- 內頁直列說明卡片 -->
         <div id="inlineHelpCard" style="display:none; background:#f8fafc; padding:18px; border-radius:14px; border:2px solid #cbd5e1;">
-          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.8.0</span></h4>
+          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.9.0</span></h4>
           <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#334155;">
             <div style="background:#e0f2fe; padding:12px; border-radius:10px;">
               <b>🟢🔵🔴🍊🟣 狀態燈號圖示說明：</b><br>
@@ -1379,6 +1386,11 @@
               </select></label>
             <label style="margin-left:12px;"><input type="checkbox" id="allowManualSelectChk" checked> 允許手動選座號（備援）</label>
             <button style="margin-left:12px;background:#2563eb;color:white;border:none;padding:6px 14px;border-radius:6px;font-weight:bold;cursor:pointer;" onclick="saveStudentAuthSettings()">💾 儲存</button>
+            <div style="margin-top:10px;">
+              <label style="font-weight:bold;">👩‍🏫 教師白名單信箱（單一登入自動開後台）：</label>
+              <input type="text" id="teacherEmailsInput" placeholder="例：fiven@apps.ntpc.edu.tw，多位老師用逗號分開" style="width:min(520px,90%);padding:6px 10px;border:1.5px solid #93c5fd;border-radius:6px;">
+              <div style="font-size:12px;color:#475569;margin-top:4px;">名單內的老師用校務帳號單一登入就自動開啟後台，不用打密碼；身分資訊顯示為教師／職員的帳號也可登入。密碼入口保留備援。</div>
+            </div>
           </div>
           <!-- 🪙 卡片 1：智慧金幣活動生效週次與加分懲罰規則設定 -->
           <div class="env-card-section" style="background:#fefce8; border:1.5px solid #fde047; border-radius:12px; padding:16px; margin-bottom:16px;">
@@ -1808,19 +1820,47 @@
         studentAuthMode: document.getElementById('studentAuthModeSelect').value,
         allowManualSelect: document.getElementById('allowManualSelectChk').checked
       });
+      const emailsInput = document.getElementById('teacherEmailsInput');
+      if (emailsInput && (emailsInput.dataset.loaded === '1' || emailsInput.value.trim())) {
+        cfg.teacherEmails = emailsInput.value.trim();
+      }
       google.script.run.withSuccessHandler(msg => { currentFeaturesConfig = cfg; showToast(msg); })
         .withFailureHandler(err => alert('⚠️ ' + err.message)).saveFeaturesToggleConfig(cfg);
     }
-    function studentOpenIdLogin() {
+    function openIdLoginRedirect(role) {
+      try { sessionStorage.setItem('openIdLoginRole', role); } catch (e) {}
       const u = new URL('https://openid.ntpc.edu.tw/OpenId/Provider');
       const q = { 'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'checkid_setup',
         'openid.claimed_id': 'http://specs.openid.net/auth/2.0/identifier_select',
         'openid.identity': 'http://specs.openid.net/auth/2.0/identifier_select',
-        'openid.return_to': location.origin + location.pathname, 'openid.realm': location.origin,
+        'openid.return_to': location.origin + location.pathname + '?login=' + role, 'openid.realm': location.origin,
         'openid.ns.sreg': 'http://openid.net/extensions/sreg/1.1',
         'openid.sreg.required': 'nickname,fullname,email,postcode,country,language,timezone' };
       Object.entries(q).forEach(([k, v]) => u.searchParams.set(k, v));
       location.href = u;
+    }
+    function studentOpenIdLogin() { openIdLoginRedirect('student'); }
+    function teacherOpenIdLogin() { openIdLoginRedirect('teacher'); }
+    function applyTeacherIdentity(name) {
+      const btn = document.getElementById('teacherLoginBtn');
+      const info = document.getElementById('teacherLoginInfo');
+      if (btn) btn.style.display = name ? 'none' : '';
+      if (info) info.innerHTML = name ? ('👩‍🏫 ' + name + ' 老師') : '';
+    }
+    function unlockTeacherAdmin(name) {
+      isTeacherUnlocked = true;
+      sessionStorage.setItem('TEACHER_ADMIN_UNLOCKED', 'TRUE');
+      if (name) sessionStorage.setItem('teacherName', name);
+      applyTeacherIdentity(name || sessionStorage.getItem('teacherName') || '');
+      switchMainTab('admin');
+      loadAdminClassData();
+      loadTeacherAuthSettings();
+    }
+    function loadTeacherAuthSettings() {
+      google.script.run.withSuccessHandler(res => {
+        const input = document.getElementById('teacherEmailsInput');
+        if (input && res) { input.value = res.teacherEmails || ''; input.dataset.loaded = '1'; }
+      }).withFailureHandler(() => {}).getTeacherAuthSettings();
     }
     function applyStudentIdentity(id, autoCheckIn) {
       const classSelect = document.getElementById('classSelect');
@@ -1857,8 +1897,17 @@
       if (p.get('openid.mode') === 'id_res') {
         const params = {};
         p.forEach((v, k) => { params[k] = v; });
+        const role = p.get('login') || sessionStorage.getItem('openIdLoginRole') || 'student';
+        sessionStorage.removeItem('openIdLoginRole');
         history.replaceState({}, '', location.pathname);
         showToast('單一登入驗證中...');
+        if (role === 'teacher') {
+          google.script.run.withSuccessHandler(res => {
+            showToast(res.message);
+            unlockTeacherAdmin(res.name);
+          }).withFailureHandler(err => alert('⚠️ ' + err.message)).verifyTeacherOpenIdLogin(params);
+          return;
+        }
         google.script.run.withSuccessHandler(res => {
           if (res.bound) { saveStudentSession(res, true); }
           else {
@@ -1868,6 +1917,10 @@
           }
         }).withFailureHandler(err => alert('⚠️ ' + err.message)).verifyOpenIdLogin(params);
         return;
+      }
+      if (isTeacherUnlocked && sessionStorage.getItem('teacherToken')) {
+        applyTeacherIdentity(sessionStorage.getItem('teacherName') || '');
+        loadTeacherAuthSettings();
       }
       const saved = sessionStorage.getItem('studentIdentity');
       if (saved && sessionStorage.getItem('studentToken')) {
@@ -3162,11 +3215,8 @@
 
       google.script.run.withSuccessHandler(isValid => {
         if (isValid) {
-          isTeacherUnlocked = true;
-          sessionStorage.setItem('TEACHER_ADMIN_UNLOCKED', 'TRUE');
           closePasswordModal();
-          switchMainTab('admin');
-          loadAdminClassData();
+          unlockTeacherAdmin(sessionStorage.getItem('teacherName') || '');
         } else {
           alert("❌ 密碼錯誤，請重新輸入！");
         }
@@ -3175,6 +3225,9 @@
 
     function lockTeacherAdmin() {
       sessionStorage.removeItem('TEACHER_ADMIN_UNLOCKED');
+      sessionStorage.removeItem('teacherToken');
+      sessionStorage.removeItem('teacherName');
+      applyTeacherIdentity('');
       isTeacherUnlocked = false;
       switchMainTab('student');
       showToast("🔒 教師端已成功鎖定！");
