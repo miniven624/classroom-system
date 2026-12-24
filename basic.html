@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>注音指法基礎練習</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:"Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#fef9c3,#dbeafe);min-height:100vh;color:#1e293b}
+.wrap{width:min(96vw,1400px);margin:0 auto;padding:16px}
+h1{font-size:clamp(24px,3vw,40px);margin:8px 0;text-align:center}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;margin:10px 0}
+select,button{font-size:clamp(15px,1.4vw,19px);padding:10px 18px;border-radius:12px;border:2px solid #93c5fd;background:#fff;font-weight:bold;cursor:pointer}
+#start{background:#16a34a;color:#fff;border:none;padding:12px 36px;border-radius:28px}
+.stat{background:#fff;border-radius:12px;padding:8px 16px;font-weight:bold;font-size:clamp(15px,1.4vw,20px)}
+#target{text-align:center;font-size:clamp(90px,14vw,190px);font-weight:900;color:#dc2626;line-height:1.15;background:rgba(255,255,255,.75);border:4px dashed #f59e0b;border-radius:28px;margin:10px auto;width:min(92vw,560px)}
+#hint{text-align:center;font-size:clamp(16px,1.8vw,24px);font-weight:bold;min-height:36px}
+.kb{margin:14px auto;width:min(98vw,1250px)}
+.row{display:flex;gap:6px;justify-content:center;margin:6px 0}
+.key{flex:1;max-width:104px;aspect-ratio:1/.82;background:#fff;border:2px solid #cbd5e1;border-bottom:5px solid #94a3b8;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900}
+.key .z{font-size:clamp(18px,2.4vw,32px)} .key .e{font-size:clamp(10px,1vw,14px);color:#64748b}
+.key.home{background:#fef3c7}.key.on{outline:5px solid #dc2626;background:#fee2e2;transform:translateY(2px)}
+.key.good{background:#bbf7d0}.key.bad{background:#fecaca}
+.f1{background:#fce7f3}.f2{background:#e0e7ff}.f3{background:#dcfce7}.f4{background:#ffedd5}
+a.back{display:inline-block;margin:6px;font-weight:bold;color:#2563eb}
+</style></head><body><div class="wrap">
+<a class="back" href="./">← 回課堂管理系統</a>
+<h1>🐱 注音指法基礎練習</h1>
+<div class="bar">
+<label>關卡 <select id="level"></select></label>
+<label>模式 <select id="mode"><option value="practice">指位練習（有提示）</option><option value="test">測驗（沒提示）</option></select></label>
+<label>時間 <select id="mins"><option value="1">1 分鐘</option><option value="3" selected>3 分鐘</option><option value="5">5 分鐘</option></select></label>
+<button id="start">▶ 開始練習</button>
+<span class="stat">⏰ <span id="time">--</span></span><span class="stat">⭐ 得分 <span id="score">0</span></span><span class="stat">🔥 連對 <span id="streak">0</span></span>
+</div>
+<div id="target">ㄅ</div><div id="hint">選好關卡，按開始練習，用鍵盤打注音唷！</div>
+<div class="kb" id="kb"></div>
+</div>
+<script>
+const ROWS=[
+[['1','ㄅ'],['2','ㄉ'],['3','ˇ'],['4','ˋ'],['5','ㄓ'],['6','ˊ'],['7','˙'],['8','ㄚ'],['9','ㄞ'],['0','ㄢ'],['-','ㄦ']],
+[['q','ㄆ'],['w','ㄊ'],['e','ㄍ'],['r','ㄐ'],['t','ㄔ'],['y','ㄗ'],['u','ㄧ'],['i','ㄛ'],['o','ㄟ'],['p','ㄣ']],
+[['a','ㄇ'],['s','ㄋ'],['d','ㄎ'],['f','ㄑ'],['g','ㄕ'],['h','ㄘ'],['j','ㄨ'],['k','ㄜ'],['l','ㄠ'],[';','ㄤ']],
+[['z','ㄈ'],['x','ㄌ'],['c','ㄏ'],['v','ㄒ'],['b','ㄖ'],['n','ㄙ'],['m','ㄩ'],[',','ㄝ'],['.','ㄡ'],['/','ㄥ']]];
+const FINGER={q:'左小指',a:'左小指',z:'左小指','1':'左小指',w:'左無名指',s:'左無名指',x:'左無名指','2':'左無名指',e:'左中指',d:'左中指',c:'左中指','3':'左中指',r:'左食指',f:'左食指',v:'左食指','4':'左食指',t:'左食指',g:'左食指',b:'左食指','5':'左食指',y:'右食指',h:'右食指',n:'右食指','6':'右食指',u:'右食指',j:'右食指',m:'右食指','7':'右食指',i:'右中指',k:'右中指',',':'右中指','8':'右中指',o:'右無名指',l:'右無名指','.':'右無名指','9':'右無名指',p:'右小指',';':'右小指','/':'右小指','0':'右小指','-':'右小指'};
+const LEVELS=[['0-1 ㄧㄨㄩ、ㄐㄑㄒ','ㄧㄨㄩㄐㄑㄒ'],['0-2 ㄅㄆㄇㄈ、ㄚㄛ','ㄅㄆㄇㄈㄚㄛ'],['0-3 ㄉㄊㄋㄌ、ㄜㄝ','ㄉㄊㄋㄌㄜㄝ'],['0-4 ㄍㄎㄏㄞㄟㄠㄡ','ㄍㄎㄏㄞㄟㄠㄡ'],['0-5 ㄓㄔㄕㄖㄗㄘㄙ','ㄓㄔㄕㄖㄗㄘㄙ'],['0-6 ㄢㄣ、ㄤㄥ、ㄦ','ㄢㄣㄤㄥㄦ'],['0-7 綜合練習','ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ']];
+const keyOf={};ROWS.flat().forEach(([e,z])=>keyOf[z]=e);
+const kb=document.getElementById('kb');
+ROWS.forEach((row,ri)=>{const d=document.createElement('div');d.className='row';
+ row.forEach(([e,z],ci)=>{const k=document.createElement('div');k.className='key f'+(1+Math.floor(ci/3)%4)+(ri===2?' home':'');k.id='k-'+e;k.innerHTML='<span class="z">'+z+'</span><span class="e">'+e.toUpperCase()+'</span>';d.appendChild(k);});
+ kb.appendChild(d);});
+const lv=document.getElementById('level');LEVELS.forEach(([n],i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;lv.appendChild(o);});
+let playing=false,score=0,streak=0,correct=0,total=0,target='',timer=null,left=0,startedAt=0;
+function next(){const pool=LEVELS[lv.value][1];let n;do{n=pool[Math.floor(Math.random()*pool.length)]}while(n===target&&pool.length>1);target=n;
+ document.getElementById('target').textContent=target;
+ document.querySelectorAll('.key').forEach(k=>k.classList.remove('on','good','bad'));
+ const practice=document.getElementById('mode').value==='practice';
+ if(practice){const el=document.getElementById('k-'+keyOf[target]);if(el)el.classList.add('on');
+  document.getElementById('hint').textContent='用【'+(FINGER[keyOf[target]]||'')+'】按 '+keyOf[target].toUpperCase()+' 鍵';}
+ else document.getElementById('hint').textContent='想一想，'+target+' 在哪個鍵？';}
+function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function end(){playing=false;clearInterval(timer);document.getElementById('start').textContent='▶ 再練一次';
+ const acc=total?Math.round(correct/total*100):0;
+ document.getElementById('hint').textContent='🎉 練習結束！得分 '+score+'，答對 '+correct+' 題，正確率 '+acc+'%';
+ saveScore(acc);}
+function saveScore(acc){try{const id=JSON.parse(sessionStorage.getItem('studentIdentity')||'null');if(!id)return;
+ const mins=(Date.now()-startedAt)/60000;
+ fetch('https://script.google.com/macros/s/AKfycbwHES7mbbO36EP610EenbLzFgLouBkg6NwAOAQvIsUD9eB9fuujdlswQFtoSGPYFRej/exec',{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+ body:JSON.stringify({fn:'saveTypingScore',args:[id.cls,id.seat,id.name,'基礎指法',score,Math.round(correct/Math.max(mins,.1)),acc,'基礎練習',true,false],studentToken:sessionStorage.getItem('studentToken')||'',requestId:Date.now().toString(36)+Math.random().toString(36).slice(2,9)})})
+ .then(r=>r.text()).then(t=>{try{const d=JSON.parse(t);if(d.ok)document.getElementById('hint').textContent+='（成績已同步）';}catch(e){}}).catch(()=>{});
+}catch(e){}}
+document.getElementById('start').onclick=()=>{score=0;streak=0;correct=0;total=0;playing=true;startedAt=Date.now();
+ left=+document.getElementById('mins').value*60;document.getElementById('score').textContent=0;document.getElementById('streak').textContent=0;
+ document.getElementById('time').textContent=fmt(left);document.getElementById('start').textContent='練習中…';
+ clearInterval(timer);timer=setInterval(()=>{left--;document.getElementById('time').textContent=fmt(Math.max(left,0));if(left<=0)end();},1000);next();};
+document.addEventListener('keydown',e=>{if(!playing)return;const k=e.key.toLowerCase();if(k.length!==1)return;e.preventDefault();total++;
+ const el=document.getElementById('k-'+k);
+ if(k===keyOf[target]){correct++;streak++;score+=10;if(el)el.classList.add('good');
+  document.getElementById('score').textContent=score;document.getElementById('streak').textContent=streak;setTimeout(next,180);}
+ else{streak=0;document.getElementById('streak').textContent=0;if(el){el.classList.add('bad');setTimeout(()=>el.classList.remove('bad'),350);}
+  document.getElementById('hint').textContent='再試一次，'+target+' 是 '+(FINGER[keyOf[target]]||'')+' 的鍵唷';}});
+</script></body></html>
