@@ -20,12 +20,20 @@
               var args = Array.prototype.slice.call(arguments);
               var token = '';
               try { token = sessionStorage.getItem('teacherToken') || ''; } catch (e) {}
-              fetch(GAS_EXEC_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ fn: String(prop), args: args, teacherToken: token, studentToken: (function(){ try { return sessionStorage.getItem('studentToken') || ''; } catch(e){ return ''; } })() }),
-                redirect: 'follow'
-              }).then(function (r) { return r.text(); }).then(function (txt) {
+              var reqId = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+              var payload = JSON.stringify({ fn: String(prop), args: args, teacherToken: token, requestId: reqId, studentToken: (function(){ try { return sessionStorage.getItem('studentToken') || ''; } catch(e){ return ''; } })() });
+              var attempt = function (n) {
+                return fetch(GAS_EXEC_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                  body: payload,
+                  redirect: 'follow'
+                }).catch(function (err) {
+                  if (n < 3) return new Promise(function (res) { setTimeout(res, 1500 * n); }).then(function () { return attempt(n + 1); });
+                  throw err;
+                });
+              };
+              attempt(1).then(function (r) { return r.text(); }).then(function (txt) {
                 var data;
                 try { data = JSON.parse(txt); } catch (e) { throw new Error('後端回應不是 JSON，請確認部署存取權為「所有人」'); }
                 if (!data.ok) throw new Error(data.error || '後端執行失敗');
@@ -1044,7 +1052,7 @@
         <button class="student-subtab-btn active" id="stuSubBtn_attend" onclick="switchStudentSubTab('attend')">📋 簽到 / 打字 / 搶答活動</button>
         <button class="student-subtab-btn" id="stuSubBtn_submit" onclick="switchStudentSubTab('submit')">📤 繳交作業</button>
         <button class="student-subtab-btn" id="stuSubBtn_shop" onclick="switchStudentSubTab('shop')">🛍️ 獎勵商城</button>
-        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.9.0</span>
+        <span id="appVerTag" class="version-badge" style="margin-left:auto; align-self:center;">v8.9.1</span>
       </div>
 
       <!-- 子頁 1：簽到 / 打字 / 搶答活動 -->
@@ -1114,7 +1122,7 @@
 
         <!-- 內頁直列說明卡片 -->
         <div id="inlineHelpCard" style="display:none; background:#f8fafc; padding:18px; border-radius:14px; border:2px solid #cbd5e1;">
-          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.9.0</span></h4>
+          <h4 style="margin-top:0; color:#1e293b;">📖 系統說明與完整操作指引 <span class="version-badge">v8.9.1</span></h4>
           <div style="display:flex; flex-direction:column; gap:10px; font-size:13px; color:#334155;">
             <div style="background:#e0f2fe; padding:12px; border-radius:10px;">
               <b>🟢🔵🔴🍊🟣 狀態燈號圖示說明：</b><br>
