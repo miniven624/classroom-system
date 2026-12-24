@@ -1474,6 +1474,10 @@
             </div>
             <p style="font-size:12px; color:#64748b; margin-bottom:8px;">可調整題庫分類於學生端出現順序，並勾選預設分類：</p>
             <div id="categorySortListContainer" style="display:flex; flex-direction:column; gap:6px; max-width:550px;"></div>
+            <div style="margin-top:12px;background:#fff7ed;border:2px solid #fdba74;border-radius:10px;padding:12px;max-width:550px;">
+              <b>🎒 年級自動切換題庫</b><div style="font-size:13px;color:#475569;margin:4px 0;">學生選班級／登入後，自動切到指定題庫（基礎指法按立馬挑戰會進指法頁）。</div>
+              三年級 <select id="grade3Category"></select>　四年級 <select id="grade4Category"></select>
+            </div>
           </div>
 
 
@@ -2117,7 +2121,7 @@
       if (!container) return;
       container.innerHTML = '';
 
-      let catList = gameRawQuestions.map(q => q.name);
+      let catList = ["基礎指法"].concat(gameRawQuestions.map(q => q.name));
       if (catList.indexOf("ALL") === -1) catList.push("ALL");
 
       catList.forEach((cat, idx) => {
@@ -2134,6 +2138,11 @@
         container.appendChild(div);
       });
 
+      ['grade3Category','grade4Category'].forEach((id,gi)=>{
+        const sel=document.getElementById(id); if(!sel) return;
+        const cur=(currentLockConfig&&currentLockConfig.gradeCategory&&currentLockConfig.gradeCategory[String(gi+3)])||(gi===0?'基礎指法':'四上');
+        sel.innerHTML='<option value="">不自動切換</option>'+catList.map(c=>'<option value="'+c+'"'+(c===cur?' selected':'')+'>'+c+'</option>').join('');
+      });
       if (currentLockConfig) {
         document.getElementById('teacherLockGameConfigCheckbox').checked = !!currentLockConfig.isLocked;
         document.getElementById('lockDefaultTimeSelect').value = currentLockConfig.defaultTime || 120;
@@ -2163,7 +2172,8 @@
         isLocked: isLocked,
         defaultTime: defaultTime,
         defaultCategory: selectedDefaultCat,
-        categoryOrder: order
+        categoryOrder: order,
+        gradeCategory: { '3': (document.getElementById('grade3Category')||{}).value || '', '4': (document.getElementById('grade4Category')||{}).value || '' }
       };
 
       showToast("正在儲存題庫鎖定設定中...");
@@ -2920,12 +2930,13 @@
       google.script.run.withSuccessHandler(levels => {
         gameRawQuestions = levels;
         rebuildStudentCategorySelect();
+        applyGradeCategory();
       }).getGameQuestionsFromSheet();
     }
 
     function rebuildStudentCategorySelect() {
       const catSelect = document.getElementById('gameCategorySelect');
-      catSelect.innerHTML = '<option value="ALL">全部混合題型</option>';
+      catSelect.innerHTML = '<option value="ALL">全部混合題型</option><option value="基礎指法">🐣 基礎指法（注音鍵盤）</option>';
       
       gameRawQuestions.forEach(lvl => {
         let opt = document.createElement('option');
@@ -2948,6 +2959,13 @@
       switchStudentClass();
     }
 
+    function applyGradeCategory() {
+      const grade = String(currentClass || '').charAt(0);
+      const map = (currentLockConfig && currentLockConfig.gradeCategory) || { '3': '基礎指法', '4': '四上' };
+      const cat = map[grade];
+      const sel = document.getElementById('gameCategorySelect');
+      if (cat && sel && [...sel.options].some(o => o.value === cat)) sel.value = cat;
+    }
     function switchStudentClass() {
       currentClass = document.getElementById('classSelect').value;
       if (!currentClass) return;
@@ -2963,6 +2981,7 @@
         selfSelect.appendChild(opt);
       });
       onStudentSelectChange();
+      applyGradeCategory();
     }
 
     function updateTopButtonsState(student) {
@@ -3088,6 +3107,7 @@
     }
 
     function handleStartBtnClick() {
+      if (document.getElementById('gameCategorySelect').value === '基礎指法') { location.href = 'basic.html'; return; }
       if (!currentStudentObj) {
         alert("請先於上方選單選擇您的【班級】與【座號姓名】！");
         document.getElementById('studentSelfSelect').focus();
