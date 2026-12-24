@@ -11,13 +11,13 @@ select,button{font-size:clamp(15px,1.4vw,19px);padding:10px 18px;border-radius:1
 .stat{background:#fff;border-radius:12px;padding:8px 16px;font-weight:bold;font-size:clamp(15px,1.4vw,20px)}
 #target{text-align:center;font-size:clamp(90px,14vw,190px);font-weight:900;color:#dc2626;line-height:1.15;background:rgba(255,255,255,.75);border:4px dashed #f59e0b;border-radius:28px;margin:10px auto;width:min(92vw,560px)}
 #hint{text-align:center;font-size:clamp(16px,1.8vw,24px);font-weight:bold;min-height:36px}
-.kb{margin:14px auto;width:min(98vw,1250px)}
+.kb{margin:14px auto;width:min(98vw,1320px);background:#9ca3af;padding:14px;border-radius:18px;box-shadow:inset 0 2px 0 #d1d5db,0 8px 24px rgba(0,0,0,.18)}
 .row{display:flex;gap:6px;justify-content:center;margin:6px 0}
-.key{flex:1;max-width:104px;aspect-ratio:1/.82;background:#fff;border:2px solid #cbd5e1;border-bottom:5px solid #94a3b8;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900}
-.key .z{font-size:clamp(18px,2.4vw,32px)} .key .e{font-size:clamp(10px,1vw,14px);color:#64748b}
+.key{flex:1;aspect-ratio:1/.86;background:linear-gradient(180deg,#fff,#e5e7eb);border:1px solid #6b7280;border-bottom:6px solid #6b7280;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;position:relative;box-shadow:0 2px 3px rgba(0,0,0,.25)}
+.key .z{font-size:clamp(18px,2.4vw,32px)} .key .e{position:absolute;top:4px;left:7px;font-size:clamp(10px,1vw,15px);color:#dc2626}
 .key.home{background:#fef3c7}.key.on{outline:5px solid #dc2626;background:#fee2e2;transform:translateY(2px)}
 .key.good{background:#bbf7d0}.key.bad{background:#fecaca}
-.f1{background:#fce7f3}.f2{background:#e0e7ff}.f3{background:#dcfce7}.f4{background:#ffedd5}
+.fn{background:linear-gradient(180deg,#d1d5db,#9ca3af);color:#374151;font-size:clamp(11px,1.1vw,16px)}.wide{flex:1.7}.xwide{flex:2.3}.space{flex:6}.key.home{box-shadow:inset 0 -5px 0 #f59e0b}
 a.back{display:inline-block;margin:6px;font-weight:bold;color:#2563eb}
 </style></head><body><div class="wrap">
 <a class="back" href="./">← 回課堂管理系統</a>
@@ -42,8 +42,17 @@ const FINGER={q:'左小指',a:'左小指',z:'左小指','1':'左小指',w:'左�
 const LEVELS=[['0-1 ㄧㄨㄩ、ㄐㄑㄒ','ㄧㄨㄩㄐㄑㄒ'],['0-2 ㄅㄆㄇㄈ、ㄚㄛ','ㄅㄆㄇㄈㄚㄛ'],['0-3 ㄉㄊㄋㄌ、ㄜㄝ','ㄉㄊㄋㄌㄜㄝ'],['0-4 ㄍㄎㄏㄞㄟㄠㄡ','ㄍㄎㄏㄞㄟㄠㄡ'],['0-5 ㄓㄔㄕㄖㄗㄘㄙ','ㄓㄔㄕㄖㄗㄘㄙ'],['0-6 ㄢㄣ、ㄤㄥ、ㄦ','ㄢㄣㄤㄥㄦ'],['0-7 綜合練習','ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦㄧㄨㄩ']];
 const keyOf={};ROWS.flat().forEach(([e,z])=>keyOf[z]=e);
 const kb=document.getElementById('kb');
-ROWS.forEach((row,ri)=>{const d=document.createElement('div');d.className='row';
- row.forEach(([e,z],ci)=>{const k=document.createElement('div');k.className='key f'+(1+Math.floor(ci/3)%4)+(ri===2?' home':'');k.id='k-'+e;k.innerHTML='<span class="z">'+z+'</span><span class="e">'+e.toUpperCase()+'</span>';d.appendChild(k);});
+const FULL=[
+[['~','','fn'],...ROWS[0].map(([e,z])=>[e,z,'']),['=','','fn'],['Backspace','','fn wide']],
+[['Tab','','fn wide'],...ROWS[1].map(([e,z])=>[e,z,'']),['[','','fn'],[']','','fn'],['\\','','fn']],
+[['Caps Lock','','fn xwide'],...ROWS[2].map(([e,z])=>[e,z,'']),['Enter','','fn xwide']],
+[['Shift','','fn xwide'],...ROWS[3].map(([e,z])=>[e,z,'']),['Shift','','fn xwide']],
+[['Ctrl','','fn wide'],['Win','','fn'],['Alt','','fn'],['','','fn space'],['Alt','','fn'],['Ctrl','','fn wide']]];
+FULL.forEach((row,ri)=>{const d=document.createElement('div');d.className='row';
+ row.forEach(([e,z,cls])=>{const k=document.createElement('div');k.className='key '+cls+((ri===3&&['f','j'].includes(e))?' home':'');
+  if(z){k.id='k-'+e;k.innerHTML='<span class="e">'+e.toUpperCase()+'</span><span class="z">'+z+'</span>';}
+  else k.innerHTML='<span>'+e+'</span>';
+  d.appendChild(k);});
  kb.appendChild(d);});
 const lv=document.getElementById('level');LEVELS.forEach(([n],i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;lv.appendChild(o);});
 let playing=false,score=0,streak=0,correct=0,total=0,target='',timer=null,left=0,startedAt=0;
