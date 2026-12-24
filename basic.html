@@ -11,13 +11,17 @@ select,button{font-size:clamp(15px,1.4vw,19px);padding:10px 18px;border-radius:1
 .stat{background:#fff;border-radius:12px;padding:8px 16px;font-weight:bold;font-size:clamp(15px,1.4vw,20px)}
 #target{text-align:center;font-size:clamp(90px,14vw,190px);font-weight:900;color:#dc2626;line-height:1.15;background:rgba(255,255,255,.75);border:4px dashed #f59e0b;border-radius:28px;margin:10px auto;width:min(92vw,560px)}
 #hint{text-align:center;font-size:clamp(16px,1.8vw,24px);font-weight:bold;min-height:36px}
-.kb{margin:14px auto;width:min(98vw,1320px);background:#9ca3af;padding:14px;border-radius:18px;box-shadow:inset 0 2px 0 #d1d5db,0 8px 24px rgba(0,0,0,.18)}
+.kb{position:relative;margin:14px auto;width:min(98vw,1320px);background:#9ca3af;padding:14px;border-radius:18px;box-shadow:inset 0 2px 0 #d1d5db,0 8px 24px rgba(0,0,0,.18)}
 .row{display:flex;gap:6px;justify-content:center;margin:6px 0}
 .key{flex:1;aspect-ratio:1/.86;background:linear-gradient(180deg,#fff,#e5e7eb);border:1px solid #6b7280;border-bottom:6px solid #6b7280;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;position:relative;box-shadow:0 2px 3px rgba(0,0,0,.25)}
 .key .z{font-size:clamp(18px,2.4vw,32px)} .key .e{position:absolute;top:4px;left:7px;font-size:clamp(10px,1vw,15px);color:#dc2626}
 .key.home{background:#fef3c7}.key.on{outline:5px solid #dc2626;background:#fee2e2;transform:translateY(2px)}
 .key.good{background:#bbf7d0}.key.bad{background:#fecaca}
 .fn{background:linear-gradient(180deg,#d1d5db,#9ca3af);color:#374151;font-size:clamp(11px,1.1vw,16px)}.wide{flex:1.7}.xwide{flex:2.3}.space{flex:6}.key.home{box-shadow:inset 0 -5px 0 #f59e0b}
+.hands{position:absolute;inset:0;pointer-events:none;z-index:5}
+.finger{position:absolute;width:4.2%;height:46%;border:4px solid rgba(255,255,255,.95);border-radius:999px;background:rgba(255,255,255,.14);box-shadow:0 0 0 2px rgba(100,116,139,.35);transform-origin:50% 100%}
+.finger.on{border-color:#dc2626;background:rgba(220,38,38,.18);box-shadow:0 0 18px rgba(220,38,38,.65)}
+.palm{position:absolute;bottom:-4%;width:30%;height:26%;border:4px solid rgba(255,255,255,.9);border-radius:45% 45% 20px 20px;background:rgba(255,255,255,.10)}
 a.back{display:inline-block;margin:6px;font-weight:bold;color:#2563eb}
 </style></head><body><div class="wrap">
 <a class="back" href="./">← 回課堂管理系統</a>
@@ -30,7 +34,7 @@ a.back{display:inline-block;margin:6px;font-weight:bold;color:#2563eb}
 <span class="stat">⏰ <span id="time">--</span></span><span class="stat">⭐ 得分 <span id="score">0</span></span><span class="stat">🔥 連對 <span id="streak">0</span></span>
 </div>
 <div id="target">ㄅ</div><div id="hint">選好關卡，按開始練習，用鍵盤打注音唷！</div>
-<div class="kb" id="kb"></div>
+<div class="kb" id="kb"><div class="hands" id="hands"></div></div>
 </div>
 <script>
 const ROWS=[
@@ -54,13 +58,18 @@ FULL.forEach((row,ri)=>{const d=document.createElement('div');d.className='row';
   else k.innerHTML='<span>'+e+'</span>';
   d.appendChild(k);});
  kb.appendChild(d);});
+const hands=document.getElementById('hands');
+const FPOS={a:[7,34,-14],s:[14.5,27,-7],d:[22,24,-2],f:[29.5,26,4],j:[61,26,-4],k:[68.5,24,2],l:[76,27,7],';':[83.5,34,14]};
+const FKEY={q:'a',a:'a',z:'a','1':'a',w:'s',s:'s',x:'s','2':'s',e:'d',d:'d',c:'d','3':'d',r:'f',f:'f',v:'f','4':'f',t:'f',g:'f',b:'f','5':'f',y:'j',h:'j',n:'j','6':'j',u:'j',j:'j',m:'j','7':'j',i:'k',k:'k',',':'k','8':'k',o:'l',l:'l','.':'l','9':'l',p:';',';':';','/':';','0':';','-':';'};
+Object.entries(FPOS).forEach(([k,[x,y,r]])=>{const f=document.createElement('div');f.className='finger';f.id='finger-'+k;f.style.left=x+'%';f.style.top=y+'%';f.style.transform='rotate('+r+'deg)';hands.appendChild(f);});
+['6%','58%'].forEach(x=>{const palm=document.createElement('div');palm.className='palm';palm.style.left=x;hands.appendChild(palm);});
 const lv=document.getElementById('level');LEVELS.forEach(([n],i)=>{const o=document.createElement('option');o.value=i;o.textContent=n;lv.appendChild(o);});
 let playing=false,score=0,streak=0,correct=0,total=0,target='',timer=null,left=0,startedAt=0;
 function next(){const pool=LEVELS[lv.value][1];let n;do{n=pool[Math.floor(Math.random()*pool.length)]}while(n===target&&pool.length>1);target=n;
  document.getElementById('target').textContent=target;
- document.querySelectorAll('.key').forEach(k=>k.classList.remove('on','good','bad'));
+ document.querySelectorAll('.key').forEach(k=>k.classList.remove('on','good','bad'));document.querySelectorAll('.finger').forEach(k=>k.classList.remove('on'));
  const practice=document.getElementById('mode').value==='practice';
- if(practice){const el=document.getElementById('k-'+keyOf[target]);if(el)el.classList.add('on');
+ if(practice){const el=document.getElementById('k-'+keyOf[target]);if(el)el.classList.add('on');const fg=document.getElementById('finger-'+FKEY[keyOf[target]]);if(fg)fg.classList.add('on');
   document.getElementById('hint').textContent='用【'+(FINGER[keyOf[target]]||'')+'】按 '+keyOf[target].toUpperCase()+' 鍵';}
  else document.getElementById('hint').textContent='想一想，'+target+' 在哪個鍵？';}
 function fmt(s){return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
